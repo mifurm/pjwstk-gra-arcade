@@ -74,6 +74,8 @@ document.querySelectorAll('[data-action]').forEach((button) => {
 
 pauseButton.addEventListener('click', togglePause);
 document.querySelector('#restart-button').addEventListener('click', restart);
+document.querySelector('#pause-key').addEventListener('click', togglePause);
+document.querySelector('#restart-key').addEventListener('click', restart);
 
 const keyActions = {
   ArrowUp: 'up',
@@ -96,6 +98,15 @@ document.addEventListener('keydown', (event) => {
   if (event.key.toLowerCase() === 'p' || event.key === ' ') {
     event.preventDefault();
     togglePause();
+    return;
+  }
+  if (event.key === '*') {
+    event.preventDefault();
+    togglePause();
+    return;
+  }
+  if (event.key === '0') {
+    restart();
     return;
   }
   if (event.key === '1') chooseGame('snake');

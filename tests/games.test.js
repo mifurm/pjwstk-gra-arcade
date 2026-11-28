@@ -29,16 +29,14 @@ function withFixedRandom(value, action) {
   }
 }
 
-function moveWolfToLane(game, lane) {
-  let currentLane = game.getState().wolfLane;
-  while (currentLane < lane) {
-    game.input('right');
-    currentLane += 1;
-  }
-  while (currentLane > lane) {
-    game.input('left');
-    currentLane -= 1;
-  }
+function moveWolfToPosition(game, position) {
+  const { wolfPosition } = game.getState();
+  const column = wolfPosition % 2;
+  const row = Math.floor(wolfPosition / 2);
+  const targetColumn = position % 2;
+  const targetRow = Math.floor(position / 2);
+  if (column !== targetColumn) game.input(targetColumn === 0 ? 'left' : 'right');
+  if (row !== targetRow) game.input(targetRow === 0 ? 'up' : 'down');
 }
 
 test('all games expose score/status and render within the 84x48 display', () => {
@@ -182,17 +180,17 @@ test('tetris soft drop, hard drop, pause, top-out, and restart behave correctly'
   });
 });
 
-test('wolf catches eggs for points and increasing speed', () => {
+test('wolf catches eggs on four two-axis positions for points and increasing speed', () => {
   const game = createWolfHare();
 
-  for (let step = 0; step < 12; step += 1) game.step();
+  for (let step = 0; step < 16; step += 1) game.step();
   const egg = game.getState().eggs[0];
   assert.ok(egg, 'an egg should spawn after the initial interval');
   const snapshot = game.getState();
-  snapshot.eggs[0].lane = -1;
-  assert.equal(game.getState().eggs[0].lane, egg.lane, 'state snapshots must be isolated');
+  snapshot.eggs[0].track = -1;
+  assert.equal(game.getState().eggs[0].track, egg.track, 'state snapshots must be isolated');
 
-  moveWolfToLane(game, egg.lane);
+  moveWolfToPosition(game, egg.track);
   for (let step = 0; step < 30 && game.getScore() === 0; step += 1) game.step();
 
   assert.equal(game.getScore(), 1);
@@ -203,18 +201,56 @@ test('wolf catches eggs for points and increasing speed', () => {
 test('wolf ends after three missed eggs and can restart', () => {
   const game = createWolfHare();
 
-  for (let step = 0; step < 200 && !game.getStatus().over; step += 1) {
-    const occupiedLanes = new Set(game.getState().eggs.map(({ lane }) => lane));
-    const safeLane = [0, 1, 2, 3].find((lane) => !occupiedLanes.has(lane));
-    assert.notEqual(safeLane, undefined, 'at least one of four lanes must remain safe');
-    moveWolfToLane(game, safeLane);
+  for (let step = 0; step < 500 && !game.getStatus().over; step += 1) {
+    const occupiedPositions = new Set(game.getState().eggs.map(({ track }) => track));
+    const safePosition = [0, 1, 2, 3].find((position) => !occupiedPositions.has(position));
+    assert.notEqual(safePosition, undefined, 'at least one of four positions must remain safe');
+    moveWolfToPosition(game, safePosition);
     game.step();
   }
 
-  assert.equal(game.getState().misses, 3);
+  assert.ok(game.getState().misses >= 3);
+  assert.ok(game.getState().penaltyHalfPoints >= 6);
   assert.equal(game.getStatus().over, true);
   game.input('confirm');
   assert.equal(game.getStatus().over, false);
   assert.equal(game.getScore(), 0);
   assert.equal(game.getState().misses, 0);
+});
+
+test('the hare appears in its house and halves the penalty for a missed egg', () => {
+  const game = createWolfHare();
+  let observedHareMiss = false;
+
+  for (let step = 0; step < 200 && !observedHareMiss; step += 1) {
+    const state = game.getState();
+    const nextTick = state.ticks + 1;
+    const hareWillAppear = nextTick % 80 >= 48 && nextTick % 80 < 64;
+    const eggNearCatch = state.eggs.find((egg) => egg.progress >= 0.9);
+
+    if (hareWillAppear && eggNearCatch) {
+      moveWolfToPosition(game, (eggNearCatch.track + 1) % 4);
+      const penaltyBefore = game.getState().penaltyHalfPoints;
+      game.step();
+      const penaltyAfter = game.getState().penaltyHalfPoints;
+      if (penaltyAfter > penaltyBefore) {
+        assert.equal(penaltyAfter - penaltyBefore, 1);
+        observedHareMiss = true;
+      }
+      continue;
+    }
+
+    if (eggNearCatch) {
+      moveWolfToPosition(game, eggNearCatch.track);
+    } else {
+      const activePositions = new Set(state.eggs.map(({ track }) => track));
+      const safePosition = [0, 1, 2, 3].find((position) => !activePositions.has(position));
+      moveWolfToPosition(game, safePosition);
+    }
+    game.step();
+  }
+
+  assert.equal(observedHareMiss, true, 'the hare should reduce a missed-egg penalty to half a mark');
+  assert.equal(game.getState().hareVisible, true);
+  game.render(createCanvasContext());
 });

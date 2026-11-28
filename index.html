@@ -11,24 +11,12 @@
   </head>
   <body>
     <main class="arcade">
-      <header class="masthead">
-        <p class="eyebrow">KIESZONKOWA ARKADA</p>
-        <h1>3310 <span>ARCADE</span></h1>
-        <p class="intro">Trzy klasyczne gry. Jeden mały ekran.</p>
-      </header>
-
-      <section class="console" aria-label="Konsola do gier">
-        <div class="game-picker" role="group" aria-label="Wybierz grę">
-          <button class="game-choice is-active" type="button" data-game="snake" aria-pressed="true">
-            <span class="game-number">01</span> Wąż
-          </button>
-          <button class="game-choice" type="button" data-game="tetris" aria-pressed="false">
-            <span class="game-number">02</span> Tetris
-          </button>
-          <button class="game-choice" type="button" data-game="wolf-hare" aria-pressed="false">
-            <span class="game-number">03</span> Wilk i Zając
-          </button>
+      <section class="phone" aria-label="Telefon w stylu Nokia 3310">
+        <div class="brand">
+          <span class="brand-name">NOKIA</span>
+          <span class="model-name">3310</span>
         </div>
+        <div class="speaker" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
 
         <div class="screen-frame">
           <div class="screen-topline">
@@ -38,27 +26,56 @@
           <canvas id="game-screen" width="84" height="48" aria-label="Ekran gry" role="img"></canvas>
           <div class="screen-footer">
             <span id="game-status" aria-live="polite">Gotowy</span>
-            <span>84 × 48 PX</span>
+            <span>3310 · LCD</span>
           </div>
         </div>
 
-        <div class="control-row">
-          <div class="d-pad" role="group" aria-label="Sterowanie kierunkiem">
+        <div class="soft-keys">
+          <button id="pause-button" class="soft-key" type="button">PAUZA</button>
+          <button id="restart-button" class="soft-key" type="button">NOWA GRA</button>
+        </div>
+
+        <div class="navigation" role="group" aria-label="Sterowanie kierunkiem">
+          <div class="d-pad">
             <button type="button" data-action="up" aria-label="W górę">▲</button>
             <button type="button" data-action="left" aria-label="W lewo">◀</button>
             <button type="button" data-action="down" aria-label="W dół">▼</button>
             <button type="button" data-action="right" aria-label="W prawo">▶</button>
+            <button class="select-key" type="button" data-action="confirm" aria-label="OK">OK</button>
           </div>
-          <div class="action-controls">
-            <button id="pause-button" class="secondary-button" type="button">PAUZA</button>
-            <button id="restart-button" class="primary-button" type="button">NOWA GRA</button>
-          </div>
+        </div>
+
+        <div class="keypad" role="group" aria-label="Wybór gry i klawisze telefonu">
+          <button class="number-key game-key is-active" type="button" data-game="snake" aria-pressed="true" aria-label="Wybierz grę Wąż">
+            <span>1</span><small>WĄŻ</small>
+          </button>
+          <button class="number-key game-key" type="button" data-game="tetris" aria-pressed="false" aria-label="Wybierz grę Tetris">
+            <span>2</span><small>TETRIS</small>
+          </button>
+          <button class="number-key game-key" type="button" data-game="wolf-hare" aria-pressed="false" aria-label="Wybierz grę Wilk i Zając">
+            <span>3</span><small>WILK</small>
+          </button>
+          <span class="number-key" aria-hidden="true"><span>4</span><small>GHI</small></span>
+          <span class="number-key" aria-hidden="true"><span>5</span><small>JKL</small></span>
+          <span class="number-key" aria-hidden="true"><span>6</span><small>MNO</small></span>
+          <span class="number-key" aria-hidden="true"><span>7</span><small>PQRS</small></span>
+          <span class="number-key" aria-hidden="true"><span>8</span><small>TUV</small></span>
+          <span class="number-key" aria-hidden="true"><span>9</span><small>WXYZ</small></span>
+          <button id="pause-key" class="number-key" type="button" aria-label="Pauza">*</button>
+          <button id="restart-key" class="number-key" type="button" aria-label="Nowa gra"><span>0</span><small>+</small></button>
+          <button class="number-key" type="button" data-action="confirm" aria-label="Potwierdź">#</button>
+        </div>
+
+        <div class="phone-markings" aria-hidden="true">
+          <span>GSM</span>
+          <span>3310</span>
+          <span>12:00</span>
         </div>
       </section>
 
       <footer class="help">
-        <p>Sterowanie: <kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> lub <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></p>
-        <p>Wybór gry: <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <span aria-hidden="true">·</span> Pauza: <kbd>P</kbd></p>
+        <p>Wybór gry: klawisze <kbd>1</kbd>–<kbd>3</kbd> · Sterowanie: strzałki / <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></p>
+        <p>Pauza: <kbd>P</kbd> lub <kbd>*</kbd> · Nowa gra: <kbd>0</kbd></p>
       </footer>
     </main>
   </body>

@@ -1,14 +1,14 @@
 :root {
   color-scheme: dark;
-  font-family: "Courier New", monospace;
+  font-family: Arial, Helvetica, sans-serif;
   background: #101914;
   color: #e6edcf;
   font-synthesis: none;
-  text-rendering: optimizeLegibility;
+  --phone-blue: #7d95a8;
+  --phone-dark: #4a6074;
+  --key-ink: #263b4b;
   --lcd: #b7c58b;
-  --ink: #263b2b;
-  --muted: #82927d;
-  --edge: #36493b;
+  --muted: #9baa91;
 }
 
 * {
@@ -19,8 +19,9 @@ body {
   min-width: 320px;
   min-height: 100vh;
   margin: 0;
+  padding: 18px 0;
   background:
-    radial-gradient(ellipse at 50% 35%, rgb(62 82 59 / 24%), transparent 58%),
+    radial-gradient(ellipse at 50% 34%, rgb(91 123 99 / 25%), transparent 58%),
     #101914;
 }
 
@@ -30,91 +31,71 @@ button {
 }
 
 .arcade {
-  width: min(100% - 32px, 560px);
+  width: min(100% - 24px, 390px);
   margin: 0 auto;
-  padding: 48px 0 32px;
 }
 
-.masthead {
-  margin-bottom: 28px;
-  text-align: center;
+.phone {
+  position: relative;
+  padding: 21px 19px 18px;
+  overflow: hidden;
+  border: 2px solid #aebdca;
+  border-radius: 39px 39px 45px 45px;
+  background:
+    linear-gradient(110deg, rgb(255 255 255 / 24%), transparent 20% 79%, rgb(26 47 67 / 24%)),
+    linear-gradient(160deg, #91a7b6, var(--phone-blue) 38%, #657f94 86%, #849aaa);
+  box-shadow:
+    0 25px 55px rgb(0 0 0 / 46%),
+    inset 0 2px 3px rgb(255 255 255 / 65%),
+    inset 0 -5px 8px rgb(29 49 67 / 27%);
 }
 
-.eyebrow,
-.intro,
-.help {
-  color: var(--muted);
-}
-
-.eyebrow {
-  margin: 0 0 8px;
-  font-size: 11px;
-  letter-spacing: 0.24em;
-}
-
-h1 {
-  margin: 0;
-  font-size: clamp(32px, 8vw, 46px);
-  letter-spacing: 0.08em;
-  line-height: 1;
-}
-
-h1 span {
-  color: var(--lcd);
-}
-
-.intro {
-  margin: 12px 0 0;
-  font-size: 13px;
-}
-
-.console {
-  padding: 16px;
-  border: 1px solid #53634f;
-  border-radius: 22px;
-  background: linear-gradient(145deg, #344438, #202c24 72%);
-  box-shadow: 0 22px 60px rgb(0 0 0 / 35%), inset 0 1px rgb(255 255 255 / 8%);
-}
-
-.game-picker {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
+.brand {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
   gap: 7px;
-  margin-bottom: 14px;
+  height: 24px;
+  color: #263d51;
+  text-shadow: 0 1px rgb(255 255 255 / 45%);
 }
 
-.game-choice {
-  min-height: 46px;
-  padding: 7px 4px;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  background: transparent;
-  color: #aab8a4;
-  cursor: pointer;
-  font-size: 12px;
+.brand-name {
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -1.4px;
 }
 
-.game-choice:hover,
-.game-choice.is-active {
-  border-color: #687b5d;
-  background: #344639;
-  color: #eef4d9;
-}
-
-.game-number {
-  display: block;
-  margin-bottom: 3px;
-  color: var(--lcd);
+.model-name {
   font-size: 10px;
-  letter-spacing: 0.1em;
+  font-weight: 700;
+  letter-spacing: 0.13em;
+}
+
+.speaker {
+  display: flex;
+  justify-content: center;
+  gap: 5px;
+  height: 16px;
+  margin: 2px 0 11px;
+}
+
+.speaker i {
+  width: 3px;
+  height: 10px;
+  border-radius: 3px;
+  background: #536b7d;
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 55%), 0 1px rgb(255 255 255 / 35%);
 }
 
 .screen-frame {
-  padding: 10px;
-  border: 1px solid #131c17;
-  border-radius: 9px;
-  background: #17231b;
-  box-shadow: inset 0 3px 12px rgb(0 0 0 / 38%);
+  padding: 8px;
+  border: 2px solid #43515a;
+  border-radius: 13px;
+  background: #263038;
+  box-shadow:
+    inset 0 2px 8px rgb(0 0 0 / 70%),
+    0 1px rgb(255 255 255 / 50%);
 }
 
 .screen-topline,
@@ -122,17 +103,22 @@ h1 span {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  color: #a9b88c;
+  color: #263b2b;
+  background: var(--lcd);
+  font-family: "Courier New", monospace;
   font-size: 10px;
-  letter-spacing: 0.07em;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.screen-topline {
+  padding: 3px 4px 0;
 }
 
 #game-screen {
   display: block;
-  width: min(100%, 504px);
+  width: 100%;
   height: auto;
-  margin: 7px auto;
-  border: 2px solid #829269;
   background: var(--lcd);
   image-rendering: pixelated;
   image-rendering: crisp-edges;
@@ -140,30 +126,58 @@ h1 span {
 
 .screen-footer {
   min-height: 14px;
-  color: #87977d;
+  padding: 0 4px 2px;
   font-size: 9px;
+  font-weight: 400;
 }
 
-.control-row {
+.soft-keys {
   display: flex;
-  align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 17px 4px 3px;
+  gap: 42px;
+  margin: 13px 15px 3px;
+}
+
+.soft-key {
+  flex: 1;
+  min-height: 29px;
+  border: 1px solid #3e5264;
+  border-radius: 10px 10px 7px 7px;
+  background: linear-gradient(#8194a1, #536d80);
+  box-shadow: inset 0 1px rgb(255 255 255 / 45%), 0 2px 3px rgb(20 37 52 / 55%);
+  color: #f0f3e7;
+  cursor: pointer;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-shadow: 0 1px #334657;
+}
+
+.navigation {
+  display: flex;
+  justify-content: center;
+  margin: 4px 0 15px;
 }
 
 .d-pad {
   display: grid;
-  grid-template: repeat(2, 38px) / repeat(3, 38px);
+  grid-template: repeat(3, 35px) / repeat(3, 35px);
   gap: 3px;
+  padding: 6px;
+  border: 1px solid #53697a;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #8297a5, #647c8d);
+  box-shadow: inset 0 2px 5px rgb(255 255 255 / 28%), 0 3px 4px rgb(28 43 57 / 43%);
 }
 
 .d-pad button {
-  border: 1px solid #586957;
+  border: 1px solid #354c5d;
   border-radius: 8px;
-  background: #27362b;
-  color: #d7e3bc;
+  background: linear-gradient(145deg, #657e90, #40596c);
+  box-shadow: inset 0 1px rgb(255 255 255 / 21%), 0 2px 1px rgb(26 42 57 / 55%);
+  color: #f0f3e7;
   cursor: pointer;
+  font-size: 13px;
   touch-action: manipulation;
 }
 
@@ -176,55 +190,93 @@ h1 span {
 }
 
 .d-pad button:nth-child(3) {
-  grid-area: 2 / 2;
+  grid-area: 3 / 2;
 }
 
 .d-pad button:nth-child(4) {
   grid-area: 2 / 3;
 }
 
-.d-pad button:active,
-.primary-button:active,
-.secondary-button:active {
-  transform: translateY(1px);
-}
-
-.action-controls {
-  display: grid;
-  gap: 8px;
-  width: min(46%, 190px);
-}
-
-.primary-button,
-.secondary-button {
-  min-height: 38px;
-  border: 1px solid #71815d;
-  border-radius: 8px;
-  cursor: pointer;
-  font-size: 11px;
-  letter-spacing: 0.08em;
-}
-
-.primary-button {
-  background: var(--lcd);
-  color: var(--ink);
+.d-pad .select-key {
+  grid-area: 2 / 2;
+  border-radius: 50%;
+  background: linear-gradient(#8093a0, #52697b);
+  font-size: 8px;
   font-weight: 700;
 }
 
-.secondary-button {
-  background: #29372d;
-  color: #d1debc;
+.keypad {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px 10px;
+  width: min(100%, 248px);
+  margin: 0 auto;
+}
+
+.number-key {
+  display: flex;
+  min-width: 0;
+  min-height: 37px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #687c8b;
+  border-radius: 40% / 48%;
+  background: linear-gradient(165deg, #e0e5e6 0%, #bdc9ce 46%, #9aabb5 100%);
+  box-shadow:
+    inset 0 1px 2px rgb(255 255 255 / 90%),
+    inset 0 -2px 2px rgb(53 73 87 / 26%),
+    0 2px 2px rgb(36 54 68 / 61%);
+  color: var(--key-ink);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+button.number-key {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.number-key small {
+  margin-top: 2px;
+  font-size: 6px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.game-key.is-active {
+  border-color: #eaf0d2;
+  background: linear-gradient(165deg, #ecf0d7, #bdc99a 72%, #9eac7c);
+  box-shadow: 0 0 0 2px #4e6a51, inset 0 1px 2px rgb(255 255 255 / 90%), 0 2px 2px rgb(36 54 68 / 61%);
+}
+
+.game-key:hover,
+.soft-key:hover,
+.d-pad button:hover {
+  filter: brightness(1.08);
+}
+
+.phone-markings {
+  display: flex;
+  justify-content: space-between;
+  margin: 14px 5px 0;
+  color: #40596b;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
 }
 
 .help {
-  margin-top: 20px;
+  margin: 14px auto 0;
+  color: var(--muted);
   text-align: center;
   font-size: 11px;
   line-height: 1.8;
 }
 
 .help p {
-  margin: 3px 0;
+  margin: 2px 0;
 }
 
 kbd {
@@ -238,23 +290,23 @@ kbd {
 }
 
 button:focus-visible {
-  outline: 2px solid #d5e7a5;
+  outline: 2px solid #eff5d1;
   outline-offset: 3px;
 }
 
-@media (max-width: 430px) {
-  .arcade {
-    width: min(100% - 20px, 560px);
-    padding-top: 28px;
+button:active {
+  transform: translateY(1px);
+  filter: brightness(0.94);
+}
+
+@media (max-width: 360px) {
+  .phone {
+    padding-right: 14px;
+    padding-left: 14px;
   }
 
-  .console {
-    padding: 11px;
-    border-radius: 16px;
-  }
-
-  .game-choice {
-    font-size: 10px;
+  .keypad {
+    gap: 6px 7px;
   }
 }
 
