@@ -1,0 +1,268 @@
+:root {
+  color-scheme: dark;
+  font-family: "Courier New", monospace;
+  background: #101914;
+  color: #e6edcf;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  --lcd: #b7c58b;
+  --ink: #263b2b;
+  --muted: #82927d;
+  --edge: #36493b;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+  background:
+    radial-gradient(ellipse at 50% 35%, rgb(62 82 59 / 24%), transparent 58%),
+    #101914;
+}
+
+button {
+  color: inherit;
+  font: inherit;
+}
+
+.arcade {
+  width: min(100% - 32px, 560px);
+  margin: 0 auto;
+  padding: 48px 0 32px;
+}
+
+.masthead {
+  margin-bottom: 28px;
+  text-align: center;
+}
+
+.eyebrow,
+.intro,
+.help {
+  color: var(--muted);
+}
+
+.eyebrow {
+  margin: 0 0 8px;
+  font-size: 11px;
+  letter-spacing: 0.24em;
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(32px, 8vw, 46px);
+  letter-spacing: 0.08em;
+  line-height: 1;
+}
+
+h1 span {
+  color: var(--lcd);
+}
+
+.intro {
+  margin: 12px 0 0;
+  font-size: 13px;
+}
+
+.console {
+  padding: 16px;
+  border: 1px solid #53634f;
+  border-radius: 22px;
+  background: linear-gradient(145deg, #344438, #202c24 72%);
+  box-shadow: 0 22px 60px rgb(0 0 0 / 35%), inset 0 1px rgb(255 255 255 / 8%);
+}
+
+.game-picker {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+  margin-bottom: 14px;
+}
+
+.game-choice {
+  min-height: 46px;
+  padding: 7px 4px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: #aab8a4;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.game-choice:hover,
+.game-choice.is-active {
+  border-color: #687b5d;
+  background: #344639;
+  color: #eef4d9;
+}
+
+.game-number {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--lcd);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+}
+
+.screen-frame {
+  padding: 10px;
+  border: 1px solid #131c17;
+  border-radius: 9px;
+  background: #17231b;
+  box-shadow: inset 0 3px 12px rgb(0 0 0 / 38%);
+}
+
+.screen-topline,
+.screen-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #a9b88c;
+  font-size: 10px;
+  letter-spacing: 0.07em;
+}
+
+#game-screen {
+  display: block;
+  width: min(100%, 504px);
+  height: auto;
+  margin: 7px auto;
+  border: 2px solid #829269;
+  background: var(--lcd);
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.screen-footer {
+  min-height: 14px;
+  color: #87977d;
+  font-size: 9px;
+}
+
+.control-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 17px 4px 3px;
+}
+
+.d-pad {
+  display: grid;
+  grid-template: repeat(2, 38px) / repeat(3, 38px);
+  gap: 3px;
+}
+
+.d-pad button {
+  border: 1px solid #586957;
+  border-radius: 8px;
+  background: #27362b;
+  color: #d7e3bc;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.d-pad button:nth-child(1) {
+  grid-area: 1 / 2;
+}
+
+.d-pad button:nth-child(2) {
+  grid-area: 2 / 1;
+}
+
+.d-pad button:nth-child(3) {
+  grid-area: 2 / 2;
+}
+
+.d-pad button:nth-child(4) {
+  grid-area: 2 / 3;
+}
+
+.d-pad button:active,
+.primary-button:active,
+.secondary-button:active {
+  transform: translateY(1px);
+}
+
+.action-controls {
+  display: grid;
+  gap: 8px;
+  width: min(46%, 190px);
+}
+
+.primary-button,
+.secondary-button {
+  min-height: 38px;
+  border: 1px solid #71815d;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+}
+
+.primary-button {
+  background: var(--lcd);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.secondary-button {
+  background: #29372d;
+  color: #d1debc;
+}
+
+.help {
+  margin-top: 20px;
+  text-align: center;
+  font-size: 11px;
+  line-height: 1.8;
+}
+
+.help p {
+  margin: 3px 0;
+}
+
+kbd {
+  display: inline-block;
+  min-width: 17px;
+  padding: 1px 3px;
+  border: 1px solid #455849;
+  border-radius: 3px;
+  color: #d8e4c4;
+  font: inherit;
+}
+
+button:focus-visible {
+  outline: 2px solid #d5e7a5;
+  outline-offset: 3px;
+}
+
+@media (max-width: 430px) {
+  .arcade {
+    width: min(100% - 20px, 560px);
+    padding-top: 28px;
+  }
+
+  .console {
+    padding: 11px;
+    border-radius: 16px;
+  }
+
+  .game-choice {
+    font-size: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}

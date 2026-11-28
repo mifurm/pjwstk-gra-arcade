@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#172720">
+    <meta name="description" content="Trzy klasyczne gry zręcznościowe w stylu monochromatycznego ekranu Nokia 3310.">
+    <title>3310 Arcade</title>
+    <link rel="stylesheet" href="./styles.css">
+    <script type="module" src="./src/main.js"></script>
+  </head>
+  <body>
+    <main class="arcade">
+      <header class="masthead">
+        <p class="eyebrow">KIESZONKOWA ARKADA</p>
+        <h1>3310 <span>ARCADE</span></h1>
+        <p class="intro">Trzy klasyczne gry. Jeden mały ekran.</p>
+      </header>
+
+      <section class="console" aria-label="Konsola do gier">
+        <div class="game-picker" role="group" aria-label="Wybierz grę">
+          <button class="game-choice is-active" type="button" data-game="snake" aria-pressed="true">
+            <span class="game-number">01</span> Wąż
+          </button>
+          <button class="game-choice" type="button" data-game="tetris" aria-pressed="false">
+            <span class="game-number">02</span> Tetris
+          </button>
+          <button class="game-choice" type="button" data-game="wolf-hare" aria-pressed="false">
+            <span class="game-number">03</span> Wilk i Zając
+          </button>
+        </div>
+
+        <div class="screen-frame">
+          <div class="screen-topline">
+            <span id="game-title">WĄŻ</span>
+            <span id="score">WYNIK 000</span>
+          </div>
+          <canvas id="game-screen" width="84" height="48" aria-label="Ekran gry" role="img"></canvas>
+          <div class="screen-footer">
+            <span id="game-status" aria-live="polite">Gotowy</span>
+            <span>84 × 48 PX</span>
+          </div>
+        </div>
+
+        <div class="control-row">
+          <div class="d-pad" role="group" aria-label="Sterowanie kierunkiem">
+            <button type="button" data-action="up" aria-label="W górę">▲</button>
+            <button type="button" data-action="left" aria-label="W lewo">◀</button>
+            <button type="button" data-action="down" aria-label="W dół">▼</button>
+            <button type="button" data-action="right" aria-label="W prawo">▶</button>
+          </div>
+          <div class="action-controls">
+            <button id="pause-button" class="secondary-button" type="button">PAUZA</button>
+            <button id="restart-button" class="primary-button" type="button">NOWA GRA</button>
+          </div>
+        </div>
+      </section>
+
+      <footer class="help">
+        <p>Sterowanie: <kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> lub <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></p>
+        <p>Wybór gry: <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <span aria-hidden="true">·</span> Pauza: <kbd>P</kbd></p>
+      </footer>
+    </main>
+  </body>
+</html>
