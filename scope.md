@@ -1,15 +1,148 @@
-# Gry w stylu Nokia 3310
+# Gry w stylu Nokia 3310 — opis zakresu (wersja 2)
 
-Wszystkie gry mają działać w monochromatycznym, pikselowym stylu ekranu Nokia 3310 (84 x 48 px), z czytelnym wynikiem, prostym sterowaniem klawiaturą i przyciskami ekranowymi. Wąż nawiązuje do gry Snake II znanej z telefonu; Tetris i Wilk i Zając są dodatkowymi grami w tej samej oprawie, a nie grami preinstalowanymi w oryginalnym 3310.
+Lista gier (z zamówienia): **Wąż**, **Tetris**, **Wilk i Zając**.
 
-## Wąż
+Wersja 2 powstała po audycie wersji 1 (patrz `docs/REVIEW.md`). Wersja 1 opisywała gry zbyt ogólnie i w dwóch miejscach
+niezgodnie z oryginałem (ściany w Wężu, układ planszy w „Wilku i Zającu”). Poniżej każda gra ma trzy części:
+**oryginał** (fakty ze źródeł), **zasady implementacji** (konkretne liczby, na które powołują się testy) oraz
+**założenia i odstępstwa** (to, czego źródła nie podają albo co świadomie zmieniono).
 
-Steruj wężem po planszy, zbieraj pojawiające się jedzenie i wydłużaj jego ciało. Każdy zebrany punkt zwiększa wynik i długość węża. Zawracanie bezpośrednio w siebie jest niedozwolone; zderzenie z własnym ciałem lub krawędzią planszy kończy rundę. Gra ma wyraźnie widoczny wynik, możliwość rozpoczęcia nowej rundy i tempo rosnące wraz z wynikiem. Sterowanie kierunkiem odbywa się strzałkami lub WASD.
+## 0. Założenia wspólne
 
-## Tetris
+- **Ekran:** monochromatyczny LCD 84 × 48 px (jak w Nokia 3310). Wszystko rysowane pikselami z własnych czcionek
+  bitmapowych 5×7 i 3×5 (z polskimi znakami). Żadnego antyaliasingu, żadnego `fillText`.
+- **Telefon:** gry działają *wewnątrz* telefonu wzorowanego na Nokia 3310: klawisz Navi, klawisz C, klawisz przewijania ∧∨
+  i klawiatura 1–9, *, 0, #. Menu „Gry” jest rysowane na ekranie LCD, tak jak w telefonie.
+- **Przepływ:** Menu „Gry” → ekran startowy gry (Nowa gra, opcje, rekord) → gra → pauza / koniec gry (wynik i rekord).
+- **Klawisze** (nazwy klawiszy telefonu; klawiatura komputera jest do nich mapowana):
 
-Układaj spadające klocki z siedmiu klasycznych tetromino. Przesuwaj je w lewo i prawo, obracaj oraz przyspieszaj opadanie. Pełny poziomy rząd znika, a nad nim opadają pozostałe klocki; wynik i poziom rosną wraz z liczbą usuniętych rzędów, a tempo stopniowo wzrasta. Runda kończy się, gdy nowy klocek nie może pojawić się na planszy. Gra pokazuje wynik i podgląd następnego klocka, jeśli mieści się w interfejsie.
+  | Klawisz telefonu | Menu / ekran startowy                 | W grze                                |
+  |------------------|---------------------------------------|---------------------------------------|
+  | Navi (Enter)     | wybierz                               | pauza / wznów                         |
+  | C (Esc, Backspace)| wstecz                               | pauza; w pauzie: wyjście do ekranu startowego |
+  | ∧ ∨ (↑ ↓)        | przewijanie                           | jak 2 / 8                             |
+  | 2 4 6 8 (strzałki, WASD) | 2/8 przewijanie, 4/6 zmiana opcji | kierunki (góra, lewo, prawo, dół) |
+  | 1 3 7 9          | 1–3: skrót do gry nr 1–3 w menu       | zależnie od gry (Wilk: rogi)          |
+  | 5 (spacja)       | —                                     | zależnie od gry (Tetris: twardy zrzut)|
 
-## Wilk i Zając
+- **Rekordy** są zapamiętywane w `localStorage` (osobno dla gry, a w Wilku i Zającu — osobno dla trybu A i B).
+- **Dźwięk:** krótkie sygnały „piezo” (Web Audio, fala prostokątna), z przełącznikiem wł./wył. (domyślnie włączony,
+  odtwarzany dopiero po pierwszym geście użytkownika).
+- **Determinizm:** cała losowość pochodzi z generatora z ziarnem (`?seed=123` w adresie), co umożliwia powtarzalne testy.
+- **Czego NIE ma:** żadnych zasobów oryginalnych (ROM-ów, grafik, melodii); nazwa „Nokia” i kształt obudowy służą wyłącznie
+  jako nieoficjalny hołd fanowski, bez logo „Connecting People”.
 
-Niezależna adaptacja mechaniki elektronicznej gry „Nu, pogodi!”/„Wilk i Zając”, a nie kopia jej ROM-u ani grafiki. Na nieruchomej planszy są cztery kury, cztery pochyłe tory jajek i domek, z którego co jakiś czas wygląda zając. Wilk z koszykiem ma cztery pozycje przechwytu w układzie lewo/prawo oraz góra/dół; strzałki poziome wybierają stronę, a pionowe piętro. Jajko porusza się po przypisanym torze do jednego z tych miejsc. Złapanie daje punkt, a pominięcie dodaje karę; gdy zając wygląda z domku, kara za pominięcie jest mniejsza. Tempo jajek rośnie z wynikiem. Plansza, kury, tory, jajka, wilk, koszyk i domek są rysowane od podstaw w pikselowym monochromatycznym LCD.
+---
+
+## 1. Wąż (Snake II)
+
+### Oryginał (fakty)
+- **Snake II** to gra fabryczna Nokia 3310. Sterowanie klawiszami 2/4/6/8.
+- **9 poziomów** prędkości; *im wyższy poziom, tym więcej punktów za zjadane obiekty*.
+- **Pięć labiryntów oraz tryb „bez labiryntu”.** Bez labiryntu **nie ma ścian: wąż wychodzi jednym brzegiem planszy i
+  wraca drugim**. Labirynt 1 to ściana dookoła planszy; kolejne są coraz bardziej skomplikowane.
+- **Bonus:** po zjedzeniu **pięciu** obiektów na krótko pojawia się bonus; im szybciej go zjesz, tym więcej punktów.
+
+### Zasady implementacji
+- Plansza **28 × 12 pól**, pole = 3 × 3 px, obszar gry y = 12…47 (pasek stanu u góry: wynik, poziom, pasek czasu bonusu).
+- Wąż rysowany jako ciągła, 2-pikselowa „kreska” (segmenty 2×2 px połączone mostkami 1 px).
+- Start: długość 4, głowa w polu (12, 6), kierunek: w prawo, **wąż rusza od razu** (jak w oryginale).
+- Sterowanie: `2` góra, `8` dół, `4` lewo, `6` prawo. Zawracanie o 180° jest ignorowane (liczone względem ostatniego
+  zakolejkowanego kierunku). Bufor: maks. 2 zakolejkowane skręty, aby szybkie skręty nie ginęły między krokami.
+- **Poziom L (1–9)** — czas kroku w ms: `[240, 210, 185, 160, 140, 120, 105, 90, 75]`.
+- **Labirynt M (0–5):** `0` = brak ścian, **zawijanie krawędzi**; `1` = ściana dookoła; `2–5` = własne układy o rosnącej
+  trudności. Uderzenie w ścianę lub we własne ciało kończy grę. W labiryntach wszystkie wolne pola muszą być połączone, a
+  odcinek startowy (wiersz 6, kolumny 9–20) musi być wolny.
+- **Jedzenie:** zawsze jedno na planszy, na losowym wolnym polu. Wartość: **`7 × L`** punktów; wąż rośnie o 1 pole.
+- **Bonus:** po każdym 5. zjedzonym jedzeniu pojawia się bonus (2 × 2 pola, na wolnym miejscu) na **28 kroków** z paskiem
+  czasu w pasku stanu. Wartość: **`L × (10 + 3 × pozostałe_kroki)`**. Bonus **nie** wydłuża węża. Po upływie czasu znika.
+- Koniec gry: kolizja albo wypełnienie wszystkich wolnych pól (wygrana).
+- Zdarzenia dla dźwięku: `eat`, `bonus-spawn`, `bonus-eat`, `bonus-expire`, `crash`, `win`.
+
+### Założenia i odstępstwa
+- Dokładne wartości punktów, czas bonusu i kształty labiryntów 2–5 nie są publicznie udokumentowane — to nasze projekty
+  (zasada „wyższy poziom = więcej punktów” i „szybszy bonus = więcej punktów” jest zachowana).
+- Bonus nie wydłuża węża — założenie projektowe.
+
+---
+
+## 2. Tetris
+
+### Oryginał (fakty)
+- Tetris **nie był grą fabryczną Nokia 3310** (telefon miał m.in. Snake II, Space Impact i Pairs II). Zgodnie z zamówieniem
+  jest to dodatkowa gra w tej samej oprawie; zasady są klasyczne (wytyczne Tetris Guideline).
+
+### Zasady implementacji
+- Plansza **10 × 20**, pole = 2 × 2 px, pole gry w lewej części ekranu, panel boczny po prawej (wynik, linie, poziom,
+  podgląd następnego klocka), cały tekst czcionką 3×5.
+- 7 tetromino (I, O, T, S, Z, J, L), losowanie **„7-bag”**; obrót wg **SRS** (z tabelami „wall kick” dla J/L/S/T/Z oraz I; O
+  się nie obraca). Klocek pojawia się u góry, wyśrodkowany.
+- Klawisze: `4` / `6` w lewo / w prawo (przytrzymanie = autopowtarzanie), `2` lub `3` obrót w prawo, `1` obrót w lewo,
+  `8` szybkie opadanie (przytrzymanie = autopowtarzanie), `5` **twardy zrzut**.
+- **Poziom początkowy 0–9** (opcja). Poziom rośnie co 10 usuniętych linii: `level = max(start, floor(linie / 10))`.
+- Czas opadania o jeden wiersz w ms (poziomy 0…9, 10–12, 13+): `[800, 720, 640, 560, 480, 400, 320, 240, 160, 100]`, `80`, `60`.
+- **Blokada klocka (lock delay): 500 ms** po dotknięciu podłoża; udany ruch lub obrót zeruje licznik (maks. 15 razy na klocek).
+- **Punktacja:** 1/2/3/4 linie = `40 / 100 / 300 / 1200 × (poziom + 1)`; szybkie opadanie `+1` za wiersz; twardy zrzut `+2` za wiersz.
+- **Usuwanie linii** z animacją migania (4 × 80 ms); w tym czasie wejście jest ignorowane, a grawitacja wstrzymana.
+- Koniec gry: nowy klocek nie mieści się na planszy.
+- Zdarzenia dla dźwięku: `move`, `rotate`, `lock`, `drop`, `clear` (z liczbą linii), `level`, `over`.
+
+### Założenia i odstępstwa
+- Brak funkcji „hold” i „ghost” (nie ma ich w klasycznych wersjach na małe ekrany). Brak combo i back-to-back.
+- Tabela prędkości jest zbliżona do wersji NES, nie jest z niej kopiowana.
+
+---
+
+## 3. Wilk i Zając (Elektronika IM-02 „Nu, pogodi!”)
+
+### Oryginał (fakty)
+- Elektronika IM-02 „Ну, погоди!” (1984) to nieoficjalny klon Nintendo Game & Watch **EG-26 Egg**; ekran segmentowy o stałym układzie.
+- **Cztery kury** na **czterech** grzędach znoszą jajka, które **staczają się czterema lotkami** (po dwa z lewej i z prawej
+  strony, górny i dolny). **Wilk** z koszykiem ma **cztery pozycje**, po jednej naprzeciw każdego lotka.
+- Złapane jajko: **+1 punkt**. Tempo rośnie z wynikiem, a **po każdej pełnej setce nieco zwalnia**.
+- Upadek jajka = **punkt karny** (obrazek kurczaka). Jeśli **Zając wygląda z okienka domku w lewym górnym rogu**, kara wynosi
+  **pół punktu** (kurczak miga). **Przy 200 i 500 punktach kary są zerowane.** Trzy punkty karne (3–6 jajek) kończą grę.
+- Po **999** punktach gra zaczyna od 0 (kary nie są zerowane), z mniejszym zwolnieniem niż na starcie, ale szybciej niż
+  w pierwszym przebiegu; 3 krótkie sygnały. Rekord pozostaje 999.
+- **Gra A:** jajka toczą się jednocześnie tylko po **trzech** lotkach; nieużywany lotek zależy od kar: 0 → dolny lewy;
+  0,5–1 → dolny prawy; 1,5–2 → górny lewy; 2,5 → górny prawy. **Gra B:** wszystkie cztery lotki. Po zerowaniu kar nieużywanym
+  lotkiem znów jest dolny lewy (zmiana następuje, gdy skończą się jajka na tym lotku).
+- Urządzenie jest też zegarkiem z budzikiem (poza zakresem).
+
+### Zasady implementacji
+- Lotki (i pozycje wilka) numerowane: `0` górny lewy, `1` dolny lewy, `2` górny prawy, `3` dolny prawy.
+- Sterowanie: `1` = górny lewy, `7` = dolny lewy, `3` = górny prawy, `9` = dolny prawy (rogi klawiatury telefonu);
+  `4` / `6` = strona lewa / prawa (wysokość bez zmian), `2` / `8` = góra / dół (strona bez zmian).
+- Jajko ma **5 pozycji** na lotku (0…4); co krok przesuwa się o jedną. Na kroku wyjścia poza pozycję 4: jeśli wilk stoi
+  przy tym lotku → **złapane**, w przeciwnym razie → **rozbite** (kara).
+- **Kara:** `+1,0` albo `+0,5`, jeśli w tym kroku widoczny jest Zając. Zerowanie kar w chwili osiągnięcia **200** i **500** pkt.
+  Koniec gry przy karze **≥ 3,0**.
+- **Zając:** pojawia się w okienku domku w losowych odstępach (co 20–40 kroków, widoczny przez 12 kroków).
+- **Lotki w trybie A:** nieużywany lotek wyliczany z kar jak wyżej (dotyczy *nowo losowanych* jajek).
+- **Losowanie jajek:** co `spawnEvery` kroków (zmniejsza się z wynikiem), na losowym aktywnym lotku, którego dwie pierwsze
+  pozycje są wolne; jednocześnie najwyżej 4 jajka (tryb A: 3).
+- **Tempo (ms na krok):** tryb A start `700`, tryb B start `560`; malejące wraz z wynikiem wewnątrz każdej setki, z
+  **podskokiem ≥ 5 %** przy każdej pełnej setce; minimum `160` (A) / `130` (B). Po 999 pkt. nowy przebieg („lap”) jest szybszy
+  niż pierwszy. (Dolny limit tempa zjada podskok setek dopiero od 3. przebiegu, czyli po ok. 2 000 punktach.)
+- **Wygląd (84 × 48):** dom z okienkiem (Zając) w lewym górnym rogu (x 0–19, y 0–11); wynik 3-cyfrowy czcionką 5×7 w prawym
+  górnym rogu; ikony kurczaków (kar) pośrodku u góry (pełne / połówkowe migające); **cztery kury po obu stronach** (górna i dolna
+  po lewej i prawej, x 1–10 oraz x 73–82); cztery **pochyłe lotki** schodzące ku środkowi (punkty chwytu ok. x = 30 oraz x = 53);
+  **Wilk w środku** (x ≈ 36–48) zwrócony w stronę wybranego lotka, z koszykiem w górnej albo dolnej pozycji; linia ziemi na dole,
+  na której pojawia się **rozbite jajko** (ok. 0,8 s) przy lotku, z którego spadło.
+- Zdarzenia dla dźwięku: `tick`, `catch`, `miss` (z flagą `half`), `hare-in`, `hare-out`, `penalty-reset`, `lap`, `over`.
+
+### Założenia i odstępstwa
+- Dokładne tempo, rozkład losowania jajek i kształt grafiki są nasze (oryginał jest zamkniętym układem; grafika kopiowana nie jest).
+- Zegar i budzik (przycisk „Время”) pominięte.
+- Wersja przeglądarkowa ma 84 × 48 px pikselowy LCD zamiast stałych segmentów — to świadoma adaptacja do stylu 3310.
+
+---
+
+## 4. Źródła (wyłącznie do wglądu, nic nie jest kopiowane)
+
+- StrategyWiki, „Snake II” (poziomy, labirynty, zawijanie krawędzi, bonus po 5 obiektach).
+- game-im02.ru, „Игра Электроника «Ну, Погоди!» (ИМ-02)” oraz lyceum2museum.ru („Игры”) — zasady Nu, pogodi!
+  (lotki, tryby A/B, kara 0,5 przy Zającu, zerowanie kar przy 200/500, pętla po 999).
+- HandWiki, „Nokia 3310” oraz instrukcja Nokia 3310 (klawisz Navi, C, przewijanie; ekran 84 × 48).
+- Zdjęcia poglądowe z Wikimedia Commons (CC BY-SA 4.0): *Nokia 3310 – Front.jpg*, *Nu Pogodi! Game Handheld (Front).png* —
+  użyte wyłącznie jako odniesienie do układu, nie są częścią projektu.

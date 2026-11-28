@@ -2,81 +2,116 @@
 <html lang="pl">
   <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#172720">
-    <meta name="description" content="Trzy klasyczne gry zręcznościowe w stylu monochromatycznego ekranu Nokia 3310.">
-    <title>3310 Arcade</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#0e1117">
+    <meta name="description" content="Wąż, Tetris i Wilk i Zając na ekranie telefonu w stylu Nokia 3310. Nieoficjalny projekt fanowski.">
+    <title>Nokia 3310 · Wąż, Tetris, Wilk i Zając</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='8' y='1' width='16' height='30' rx='5' fill='%23353c5e'/%3E%3Crect x='11' y='7' width='10' height='7' rx='1' fill='%238cae76'/%3E%3Crect x='11' y='18' width='4' height='3' rx='1.5' fill='%23c9cad2'/%3E%3Crect x='17' y='18' width='4' height='3' rx='1.5' fill='%23c9cad2'/%3E%3Crect x='11' y='23' width='4' height='3' rx='1.5' fill='%23c9cad2'/%3E%3Crect x='17' y='23' width='4' height='3' rx='1.5' fill='%23c9cad2'/%3E%3C/svg%3E">
     <link rel="stylesheet" href="./styles.css">
     <script type="module" src="./src/main.js"></script>
   </head>
   <body>
-    <main class="arcade">
-      <section class="phone" aria-label="Telefon w stylu Nokia 3310">
-        <div class="brand">
-          <span class="brand-name">NOKIA</span>
-          <span class="model-name">3310</span>
-        </div>
-        <div class="speaker" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+    <main class="stage">
+      <section class="phone" id="phone" aria-label="Telefon w stylu Nokia 3310">
+        <svg class="phone-art" viewBox="0 0 880 2000" aria-hidden="true" focusable="false">
+          <defs>
+            <linearGradient id="body-fill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#363c5c" />
+              <stop offset="0.45" stop-color="#2c3251" />
+              <stop offset="1" stop-color="#232843" />
+            </linearGradient>
+            <linearGradient id="body-sheen" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stop-color="#fff" stop-opacity="0.16" />
+              <stop offset="0.18" stop-color="#fff" stop-opacity="0" />
+              <stop offset="0.82" stop-color="#000" stop-opacity="0" />
+              <stop offset="1" stop-color="#000" stop-opacity="0.3" />
+            </linearGradient>
+            <linearGradient id="trim-fill" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#d9d9de" />
+              <stop offset="0.5" stop-color="#b9b9c0" />
+              <stop offset="1" stop-color="#9c9ca6" />
+            </linearGradient>
+            <linearGradient id="panel-fill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#363c5b" />
+              <stop offset="1" stop-color="#2b3150" />
+            </linearGradient>
+            <linearGradient id="plate-fill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#454b52" />
+              <stop offset="1" stop-color="#1b1e26" />
+            </linearGradient>
+          </defs>
 
-        <div class="screen-frame">
-          <div class="screen-topline">
-            <span id="game-title">WĄŻ</span>
-            <span id="score">WYNIK 000</span>
-          </div>
-          <canvas id="game-screen" width="84" height="48" aria-label="Ekran gry" role="img"></canvas>
-          <div class="screen-footer">
-            <span id="game-status" aria-live="polite">Gotowy</span>
-            <span>3310 · LCD</span>
-          </div>
+          <path class="body" fill="url(#body-fill)" d="M120 14H760C825 14 856 70 864 150L872 1700C876 1880 840 1986 730 1986H150C40 1986 4 1880 8 1700L16 150C24 70 55 14 120 14Z" />
+          <path fill="url(#body-sheen)" d="M120 14H760C825 14 856 70 864 150L872 1700C876 1880 840 1986 730 1986H150C40 1986 4 1880 8 1700L16 150C24 70 55 14 120 14Z" />
+          <path fill="none" stroke="#fff" stroke-opacity="0.16" stroke-width="3" d="M20 150C28 76 58 21 122 21H758C822 21 852 76 860 150" />
+
+          <path class="trim" fill="url(#trim-fill)" d="M160 46H720C790 46 826 100 828 190L832 720C836 990 745 1230 556 1296C500 1312 380 1312 324 1296C135 1236 44 990 48 720L52 190C54 100 90 46 160 46Z" />
+          <path fill="none" stroke="#fff" stroke-opacity="0.55" stroke-width="3" d="M162 49H718C786 49 822 102 825 190" />
+          <path fill="none" stroke="#000" stroke-opacity="0.22" stroke-width="3" d="M832 720C836 990 745 1230 556 1296C500 1312 380 1312 324 1296" />
+          <path class="panel" fill="url(#panel-fill)" d="M174 100H706C758 100 780 138 781 204L783 700C785 820 768 900 722 946C686 988 640 1022 606 1040H274C200 1006 98 890 96 700L98 204C99 138 122 100 174 100Z" />
+          <path fill="none" stroke="#000" stroke-opacity="0.35" stroke-width="4" d="M174 100H706C758 100 780 138 781 204L783 700" />
+
+          <g class="speaker" fill="#10131c">
+            <ellipse cx="440" cy="96" rx="11" ry="22" />
+            <circle cx="440" cy="142" r="11" />
+            <circle cx="440" cy="188" r="10" />
+            <circle cx="440" cy="236" r="9" />
+            <circle cx="440" cy="288" r="10" />
+          </g>
+
+          <rect x="304" y="378" width="276" height="58" rx="4" fill="url(#plate-fill)" stroke="#a9aab4" stroke-width="5" />
+          <text x="442" y="421" text-anchor="middle" font-family="'Arial Black', Arial, Helvetica, sans-serif" font-weight="900" font-size="45" letter-spacing="-2" fill="#f4f4f6">NOKIA</text>
+
+          <rect x="122" y="512" width="636" height="454" rx="24" fill="#222633" />
+          <rect x="122" y="512" width="636" height="454" rx="24" fill="none" stroke="#fff" stroke-opacity="0.14" stroke-width="3" />
+        </svg>
+
+        <div class="lcd-glass" id="lcd-glass">
+          <canvas id="lcd" role="img" aria-label="Ekran telefonu"></canvas>
         </div>
 
-        <div class="soft-keys">
-          <button id="pause-button" class="soft-key" type="button">PAUZA</button>
-          <button id="restart-button" class="soft-key" type="button">NOWA GRA</button>
+        <button class="key navi" type="button" data-key="select" aria-label="Klawisz Navi: wybierz, pauza"><i></i></button>
+        <button class="key key-c" type="button" data-key="back" aria-label="Klawisz C: wstecz, pauza"><span>C</span></button>
+        <div class="rocker" role="group" aria-label="Klawisz przewijania">
+          <button class="key rocker-up" type="button" data-key="up" aria-label="Przewiń w górę"><span aria-hidden="true"></span></button>
+          <button class="key rocker-down" type="button" data-key="down" aria-label="Przewiń w dół"><span aria-hidden="true"></span></button>
         </div>
 
-        <div class="navigation" role="group" aria-label="Sterowanie kierunkiem">
-          <div class="d-pad">
-            <button type="button" data-action="up" aria-label="W górę">▲</button>
-            <button type="button" data-action="left" aria-label="W lewo">◀</button>
-            <button type="button" data-action="down" aria-label="W dół">▼</button>
-            <button type="button" data-action="right" aria-label="W prawo">▶</button>
-            <button class="select-key" type="button" data-action="confirm" aria-label="OK">OK</button>
-          </div>
-        </div>
-
-        <div class="keypad" role="group" aria-label="Wybór gry i klawisze telefonu">
-          <button class="number-key game-key is-active" type="button" data-game="snake" aria-pressed="true" aria-label="Wybierz grę Wąż">
-            <span>1</span><small>WĄŻ</small>
-          </button>
-          <button class="number-key game-key" type="button" data-game="tetris" aria-pressed="false" aria-label="Wybierz grę Tetris">
-            <span>2</span><small>TETRIS</small>
-          </button>
-          <button class="number-key game-key" type="button" data-game="wolf-hare" aria-pressed="false" aria-label="Wybierz grę Wilk i Zając">
-            <span>3</span><small>WILK</small>
-          </button>
-          <span class="number-key" aria-hidden="true"><span>4</span><small>GHI</small></span>
-          <span class="number-key" aria-hidden="true"><span>5</span><small>JKL</small></span>
-          <span class="number-key" aria-hidden="true"><span>6</span><small>MNO</small></span>
-          <span class="number-key" aria-hidden="true"><span>7</span><small>PQRS</small></span>
-          <span class="number-key" aria-hidden="true"><span>8</span><small>TUV</small></span>
-          <span class="number-key" aria-hidden="true"><span>9</span><small>WXYZ</small></span>
-          <button id="pause-key" class="number-key" type="button" aria-label="Pauza">*</button>
-          <button id="restart-key" class="number-key" type="button" aria-label="Nowa gra"><span>0</span><small>+</small></button>
-          <button class="number-key" type="button" data-action="confirm" aria-label="Potwierdź">#</button>
-        </div>
-
-        <div class="phone-markings" aria-hidden="true">
-          <span>GSM</span>
-          <span>3310</span>
-          <span>12:00</span>
+        <div class="keypad" role="group" aria-label="Klawiatura telefonu">
+          <button class="key digit" type="button" data-key="1" style="--x: 195; --y: 1347; --r: 7" aria-label="1: Wąż, lub lewy górny róg w grze Wilk i Zając"><b>1</b><small class="mail" aria-hidden="true">oo</small></button>
+          <button class="key digit" type="button" data-key="2" style="--x: 440; --y: 1386; --r: 0" aria-label="2: Tetris, lub w górę"><b>2</b><small>abc</small></button>
+          <button class="key digit right" type="button" data-key="3" style="--x: 685; --y: 1347; --r: -7" aria-label="3: Wilk i Zając, lub prawy górny róg"><small>def</small><b>3</b></button>
+          <button class="key digit" type="button" data-key="4" style="--x: 205; --y: 1490; --r: 7" aria-label="4: w lewo"><b>4</b><small>ghi</small></button>
+          <button class="key digit" type="button" data-key="5" style="--x: 440; --y: 1528; --r: 0" aria-label="5: twardy zrzut w Tetrisie"><b>5</b><small>jkl</small></button>
+          <button class="key digit right" type="button" data-key="6" style="--x: 675; --y: 1490; --r: -7" aria-label="6: w prawo"><small>mno</small><b>6</b></button>
+          <button class="key digit" type="button" data-key="7" style="--x: 215; --y: 1634; --r: 7" aria-label="7: lewy dolny róg w grze Wilk i Zając"><b>7</b><small>pqrs</small></button>
+          <button class="key digit" type="button" data-key="8" style="--x: 440; --y: 1670; --r: 0" aria-label="8: w dół"><b>8</b><small>tuv</small></button>
+          <button class="key digit right" type="button" data-key="9" style="--x: 665; --y: 1634; --r: -7" aria-label="9: prawy dolny róg w grze Wilk i Zając"><small>wxyz</small><b>9</b></button>
+          <button class="key digit" type="button" data-key="*" style="--x: 225; --y: 1776; --r: 7" aria-label="Gwiazdka"><b class="star">*</b><small>+</small></button>
+          <button class="key digit" type="button" data-key="0" style="--x: 440; --y: 1812; --r: 0" aria-label="0"><b>0</b><small class="space" aria-hidden="true">_</small></button>
+          <button class="key digit right" type="button" data-key="#" style="--x: 655; --y: 1776; --r: -7" aria-label="Kratka"><small class="shift" aria-hidden="true">⌂</small><b>#</b></button>
         </div>
       </section>
 
-      <footer class="help">
-        <p>Wybór gry: klawisze <kbd>1</kbd>–<kbd>3</kbd> · Sterowanie: strzałki / <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></p>
-        <p>Pauza: <kbd>P</kbd> lub <kbd>*</kbd> · Nowa gra: <kbd>0</kbd></p>
-      </footer>
+      <aside class="side" aria-label="Pomoc i ustawienia">
+        <h1>Nokia 3310 <span>Wąż · Tetris · Wilk i Zając</span></h1>
+        <section aria-labelledby="help-title">
+          <h2 id="help-title">Sterowanie</h2>
+          <ul id="help" class="help"></ul>
+        </section>
+        <section class="controls" aria-label="Ustawienia">
+          <button id="sound" class="toggle" type="button" aria-pressed="true">Dźwięk: wł.</button>
+        </section>
+        <p class="fineprint">
+          Po naciśnięciu Tab klawisze telefonu zachowują się jak zwykłe przyciski: Enter lub Spacja naciska klawisz, który ma fokus.
+        </p>
+        <p class="fineprint">
+          Nieoficjalny projekt edukacyjny i fanowski. Nokia i 3310 są znakami towarowymi ich właścicieli; gry napisano od zera,
+          bez zasobów oryginalnych. Zasady gier opisano w <a href="https://github.com/mifurm/pjwstk-gra-arcade/blob/main/scope.md" target="_blank" rel="noopener">scope.md</a>.
+        </p>
+      </aside>
+
+      <div id="announcer" class="visually-hidden" role="status" aria-live="polite"></div>
     </main>
   </body>
 </html>

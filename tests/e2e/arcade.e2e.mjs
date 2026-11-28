@@ -1,0 +1,566 @@
+// End-to-end tests: the real page in headless Chromium.
+//   npm run build && npm run test:e2e                 -> tests the freshly built dist/ on a local server
+//   BASE_URL=https://example.github.io/app/ npm run test:e2e   -> tests a deployed site ("live testing")
+//   E2E_SCREENSHOTS=test-results/shots ...             -> also saves screenshots of key moments
+import assert from 'node:assert/strict';
+import { existsSync, mkdirSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { after, before, describe, test } from 'node:test';
+import { chromium } from 'playwright';
+import { startServer } from '../../scripts/serve.mjs';
+
+const LIVE_URL = process.env.BASE_URL;
+const SHOTS = process.env.E2E_SCREENSHOTS;
+const ROOT = resolve(import.meta.dirname, '../..');
+
+let browser;
+let localServer = null;
+let baseUrl;
+
+before(async () => {
+  if (LIVE_URL) {
+    baseUrl = LIVE_URL.endsWith('/') ? LIVE_URL : `${LIVE_URL}/`;
+  } else {
+    const root = resolve(ROOT, process.env.E2E_DIR ?? 'dist');
+    assert.ok(existsSync(join(root, 'index.html')), `${root} has no index.html - run "npm run build" first`);
+    localServer = await startServer({ root });
+    baseUrl = localServer.url;
+  }
+  if (SHOTS) mkdirSync(SHOTS, { recursive: true });
+  browser = await chromium.launch();
+});
+
+after(async () => {
+  await browser?.close();
+  await localServer?.close();
+});
+
+// ---- helpers ------------------------------------------------------------------------------------
+async function open({ seed = 1, timescale = 1, viewport = { width: 1280, height: 800 }, dpr = 1, touch = false } = {}) {
+  const context = await browser.newContext({ viewport, deviceScaleFactor: dpr, hasTouch: touch, isMobile: touch });
+  const page = await context.newPage();
+  const problems = [];
+  page.on('console', (message) => message.type() === 'error' && problems.push(`console: ${message.text()}`));
+  page.on('pageerror', (error) => problems.push(`pageerror: ${error}`));
+  page.on('requestfailed', (request) => problems.push(`request failed: ${request.url()}`));
+  page.on('response', (response) => response.status() >= 400 && problems.push(`${response.status()} ${response.url()}`));
+  const query = `?seed=${seed}${timescale > 1 ? `&timescale=${timescale}` : ''}`;
+  await page.goto(`${baseUrl}${query}`, { waitUntil: 'load' });
+  await page.waitForFunction(() => window.__arcade !== undefined);
+  return { page, context, problems, close: () => context.close() };
+}
+
+const snap = (page) => page.evaluate(() => window.__arcade.snapshot());
+const press = async (page, ...keys) => {
+  for (const key of keys) await page.keyboard.press(key);
+};
+const until = (page, predicate, arg = null, timeout = 20000) =>
+  page.waitForFunction(({ source, argument }) => new Function('snapshot', 'arg', `return (${source})(snapshot, arg)`)(window.__arcade.snapshot(), argument), { source: predicate.toString(), argument: arg }, { timeout, polling: 25 });
+const shot = async (page, name) => {
+  if (SHOTS) await page.screenshot({ path: join(SHOTS, `${name}.png`) });
+};
+
+// Starts a game from the menu with the keyboard: digit key, then Enter on "NOWA GRA".
+async function start(page, digit) {
+  await press(page, digit, 'Enter');
+  await until(page, (s) => s.screen === 'play');
+}
+
+// Sets option rows on the start screen: [[rowIndex, 'ArrowRight' | 'ArrowLeft', times], ...] then returns to row 0.
+async function configure(page, steps) {
+  for (const [row, key, times] of steps) {
+    for (let i = 0; i < row; i += 1) await press(page, 'ArrowDown');
+    for (let i = 0; i < times; i += 1) await press(page, key);
+    for (let i = 0; i < row; i += 1) await press(page, 'ArrowUp');
+  }
+}
+
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+
+describe('Nokia 3310 arcade (end to end)', { concurrency: 3 }, () => {
+  test('all assets are served with the right types, and a live run serves the expected commit', async () => {
+    const context = await browser.newContext();
+    const files = ['', 'styles.css', 'src/main.js', 'src/phone.js', 'src/lcd.js', 'src/font.js', 'src/rng.js', 'src/audio.js', 'src/storage.js', 'src/keys.js', 'src/games/index.js', 'src/games/snake.js', 'src/games/tetris.js', 'src/games/wolf-hare.js'];
+    for (const file of files) {
+      const response = await context.request.get(`${baseUrl}${file}?cb=${Date.now()}`);
+      assert.equal(response.status(), 200, `${file || 'index'} -> ${response.status()}`);
+      const type = response.headers()['content-type'] ?? '';
+      if (file.endsWith('.js')) assert.match(type, /javascript/, `${file} content-type ${type}`);
+      if (file.endsWith('.css')) assert.match(type, /css/);
+      if (file === '') assert.match(type, /html/);
+    }
+
+    const version = await (await context.request.get(`${baseUrl}version.json?cb=${Date.now()}`)).json();
+    assert.ok(version.commit && version.builtAt, 'version.json carries the commit and build time');
+    if (process.env.EXPECT_COMMIT) assert.equal(version.commit, process.env.EXPECT_COMMIT, 'the deployed site is the commit under test');
+    await context.close();
+  });
+
+  test('loads cleanly, shows the games menu, and the LCD is crisp 1-bit dot-matrix', async () => {
+    const { page, problems, close } = await open({ dpr: 2 });
+    assert.match(await page.title(), /Nokia 3310/);
+    const snapshot = await snap(page);
+    assert.equal(snapshot.screen, 'menu');
+
+    const lcd = await page.evaluate(() => {
+      const canvas = document.querySelector('#lcd');
+      const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+      const colors = new Set();
+      for (let i = 0; i < data.length; i += 4) colors.add(`${data[i]},${data[i + 1]},${data[i + 2]}`);
+      return { width: canvas.width, height: canvas.height, colors: colors.size, label: canvas.getAttribute('aria-label'), art: window.__arcade.lcd() };
+    });
+    assert.equal(lcd.width % 84, 0, 'canvas width is a whole number of LCD cells');
+    assert.equal(lcd.height % 48, 0, 'canvas height is a whole number of LCD cells');
+    assert.ok(lcd.colors <= 3, `only gap/off/on colours, found ${lcd.colors} (anti-aliasing would add more)`);
+    const aspect = lcd.height / 48 / (lcd.width / 84);
+    assert.ok(aspect >= 1.0 && aspect <= 1.5, `LCD pixels are as tall as or taller than wide, like the real 3310 (${aspect.toFixed(2)})`);
+    assert.ok(lcd.art.split('#').length > 150, 'the menu actually draws pixels');
+    assert.match(lcd.label, /menu gier/i);
+    await shot(page, '01-menu');
+    assert.deepEqual(problems, []);
+    await close();
+  });
+
+  test('keyboard drives the menu and start screen; options are remembered after a reload', async () => {
+    const { page, problems, close } = await open();
+    await press(page, 'ArrowDown', 'ArrowDown');
+    assert.equal((await snap(page)).menuIndex, 2);
+    await press(page, 'ArrowUp');
+    assert.equal((await snap(page)).menuIndex, 1);
+    await press(page, 'Enter');
+    assert.deepEqual([(await snap(page)).screen, (await snap(page)).gameId], ['start', 'tetris']);
+    await press(page, 'Escape');
+    assert.equal((await snap(page)).screen, 'menu');
+
+    await press(page, '3');
+    assert.equal((await snap(page)).gameId, 'wolf-hare');
+    await press(page, 'ArrowDown', 'ArrowRight');
+    assert.equal((await snap(page)).options.mode, 'B');
+    await shot(page, '02-start-wolf-mode-b');
+
+    await page.reload();
+    await page.waitForFunction(() => window.__arcade !== undefined);
+    await press(page, '3');
+    assert.equal((await snap(page)).options.mode, 'B', 'the chosen mode survives a reload');
+    assert.deepEqual(problems, []);
+    await close();
+  });
+
+  test('on-screen keys work with mouse and touch, and holding a movement key repeats it', async () => {
+    const mouse = await open();
+    await mouse.page.locator('[data-key="2"]').click();
+    assert.equal((await snap(mouse.page)).gameId, 'tetris');
+    await mouse.page.locator('[data-key="back"]').click();
+    assert.equal((await snap(mouse.page)).menuIndex, 1, 'the menu cursor stays on the game you just left');
+    await mouse.page.locator('[data-key="down"]').click();
+    assert.equal((await snap(mouse.page)).menuIndex, 2);
+    await mouse.page.locator('[data-key="up"]').click();
+    assert.equal((await snap(mouse.page)).menuIndex, 1);
+    await mouse.page.locator('[data-key="select"]').click();
+    await mouse.page.locator('[data-key="select"]').click();
+    await until(mouse.page, (s) => s.screen === 'play');
+
+    const before = await snap(mouse.page);
+    const box = await mouse.page.locator('[data-key="4"]').boundingBox();
+    await mouse.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await mouse.page.mouse.down();
+    await sleep(900);
+    await mouse.page.mouse.up();
+    const after = await snap(mouse.page);
+    const minX = (s) => Math.min(...s.state.piece.cells.map((cell) => cell.x));
+    assert.ok(minX(before) - minX(after) >= 3 || minX(after) === 0, `holding key 4 slid the piece to the left wall (${minX(before)} -> ${minX(after)})`);
+    assert.deepEqual(mouse.problems, []);
+    await mouse.close();
+
+    const touch = await open({ touch: true, viewport: { width: 390, height: 844 }, dpr: 3 });
+    await touch.page.locator('[data-key="1"]').tap();
+    assert.equal((await snap(touch.page)).gameId, 'snake');
+    await touch.page.locator('[data-key="select"]').tap();
+    await until(touch.page, (s) => s.screen === 'play');
+    await touch.page.locator('[data-key="2"]').tap();
+    await until(touch.page, (s) => s.state.direction === 'up');
+    assert.deepEqual(touch.problems, []);
+    await touch.close();
+  });
+
+  test('Snake: moves on its own, turns, ignores reversing, pauses, and is deterministic for a seed', async () => {
+    const { page, problems, close } = await open({ seed: 11 });
+    await start(page, '1');
+    const first = (await snap(page)).state;
+    assert.equal(first.snake.length, 4);
+    assert.equal(first.snake[0].y, 6);
+    assert.ok(first.snake[0].x >= 12 && first.snake[0].x <= 14, 'the head starts at column 12 (a slow machine may already have taken a step)');
+    assert.equal(first.direction, 'right');
+    const startFood = first.food;
+
+    await until(page, (s) => s.state.snake[0].x >= 14);
+    await press(page, 'ArrowUp');
+    await until(page, (s) => s.state.direction === 'up');
+    await press(page, 'ArrowDown');
+    await sleep(500);
+    assert.notEqual((await snap(page)).state.direction, 'down', 'a 180-degree turn is ignored');
+    await shot(page, '03-snake-playing');
+
+    await press(page, 'p');
+    assert.equal((await snap(page)).screen, 'pause');
+    const frozen = (await snap(page)).state.snake[0];
+    await sleep(700);
+    assert.deepEqual((await snap(page)).state.snake[0], frozen, 'nothing moves while paused');
+    await shot(page, '04-snake-paused');
+    await press(page, 'p');
+    await until(page, (s, head) => s.state.snake[0].x !== head.x || s.state.snake[0].y !== head.y, frozen);
+    assert.deepEqual(problems, []);
+    await close();
+
+    const again = await open({ seed: 11 });
+    await start(again.page, '1');
+    assert.deepEqual((await snap(again.page)).state.food, startFood, 'the same seed gives the same first food');
+    await again.close();
+  });
+
+  test('Snake: with no maze the edges wrap; in maze 1 the wall ends the game, Enter replays, Esc leaves', async () => {
+    const { page, problems, close } = await open({ seed: 3, timescale: 6 });
+    await press(page, '1');
+    await configure(page, [[1, 'ArrowLeft', 1]]); // level 1 -> 9 (fastest)
+    assert.equal((await snap(page)).options.level, 9);
+    await press(page, 'Enter');
+    await until(page, (s) => s.screen === 'play');
+
+    const heads = await page.evaluate(async () => {
+      const xs = [];
+      for (let i = 0; i < 120; i += 1) {
+        const { state, screen } = window.__arcade.snapshot();
+        if (screen !== 'play') break;
+        xs.push(state.snake[0].x);
+        await new Promise((done) => setTimeout(done, 15));
+      }
+      return xs;
+    });
+    const wrapped = heads.some((x, i) => i > 0 && x < heads[i - 1] - 10);
+    assert.ok(wrapped, `the head wrapped from the right edge to the left (${heads.join(',')})`);
+    assert.equal((await snap(page)).screen, 'play', 'still alive after crossing the edge');
+
+    await press(page, 'Escape'); // pause
+    await press(page, 'Escape'); // leave to start screen
+    assert.equal((await snap(page)).screen, 'start');
+    await configure(page, [[2, 'ArrowRight', 1]]); // maze 0 -> 1 (walls)
+    assert.equal((await snap(page)).options.maze, 1);
+    await press(page, 'Enter');
+    await until(page, (s) => s.screen === 'over', null, 15000);
+    const crashed = await snap(page);
+    assert.equal(crashed.state.over, true);
+    assert.equal(crashed.result.score % 63, 0, 'only whole foods (7 x level 9) were scored before the crash');
+    await shot(page, '05-snake-game-over');
+
+    await press(page, 'Enter');
+    await until(page, (s) => s.screen === 'play');
+    await press(page, 'Escape');
+    await press(page, 'Escape');
+    await press(page, 'Escape');
+    assert.equal((await snap(page)).screen, 'menu');
+    assert.deepEqual(problems, []);
+    await close();
+  });
+
+  test('Snake: a steering bot eats food in real time and the score follows the level', async () => {
+    const { page, problems, close } = await open({ seed: 5, timescale: 4 });
+    await press(page, '1');
+    await configure(page, [[1, 'ArrowRight', 2]]); // level 3
+    await press(page, 'Enter');
+    await until(page, (s) => s.screen === 'play');
+
+    const result = await page.evaluate(async () => {
+      const keyFor = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' };
+      const delta = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+      const opposite = { up: 'down', down: 'up', left: 'right', right: 'left' };
+      const started = performance.now();
+      while (performance.now() - started < 25000) {
+        const { state, screen } = window.__arcade.snapshot();
+        if (screen !== 'play') break;
+        if (state.eaten >= 3) break;
+        const [head, ...body] = state.snake;
+        const blocked = new Set(body.slice(0, -1).map((cell) => `${cell.x},${cell.y}`));
+        const target = state.bonus ?? state.food;
+        let best = null;
+        for (const direction of Object.keys(delta)) {
+          if (direction === opposite[state.direction]) continue;
+          const x = (head.x + delta[direction][0] + state.cols) % state.cols;
+          const y = (head.y + delta[direction][1] + state.rows) % state.rows;
+          if (blocked.has(`${x},${y}`)) continue;
+          const dx = Math.min(Math.abs(x - target.x), state.cols - Math.abs(x - target.x));
+          const dy = Math.min(Math.abs(y - target.y), state.rows - Math.abs(y - target.y));
+          const distance = dx + dy + (direction === state.direction ? -0.1 : 0);
+          if (best === null || distance < best.distance) best = { direction, distance };
+        }
+        if (best && best.direction !== state.direction) window.dispatchEvent(new KeyboardEvent('keydown', { key: keyFor[best.direction] }));
+        await new Promise((done) => setTimeout(done, 12));
+      }
+      const { state } = window.__arcade.snapshot();
+      return { eaten: state.eaten, score: state.score, length: state.snake.length, level: state.level, over: state.over };
+    });
+    assert.equal(result.level, 3);
+    assert.ok(result.eaten >= 3, `the bot ate ${result.eaten} foods`);
+    assert.ok(result.score >= 3 * 7 * 3, `each food is worth 7 x level (score ${result.score})`);
+    assert.equal(result.length, 4 + result.eaten);
+    assert.equal(result.over, false);
+    assert.deepEqual(problems, []);
+    await close();
+  });
+
+  test('Tetris: moves, rotates, soft/hard drops, obeys pause, stacks up to game over, and remembers the record', async () => {
+    const { page, problems, close } = await open({ seed: 21 });
+    await start(page, '2');
+    const minX = (s) => Math.min(...s.state.piece.cells.map((cell) => cell.x));
+    const spawn = await snap(page);
+    assert.equal(spawn.state.level, 0);
+    assert.equal(spawn.state.board.flat().filter(Boolean).length, 0);
+
+    await press(page, 'ArrowLeft', 'ArrowLeft');
+    assert.equal(minX(await snap(page)), minX(spawn) - 2, 'two left moves');
+    await press(page, 'ArrowRight');
+    if (spawn.state.piece.type !== 'O') {
+      const rotation = (await snap(page)).state.piece.rotation;
+      await press(page, 'ArrowUp');
+      assert.notEqual((await snap(page)).state.piece.rotation, rotation, 'rotation changed');
+    }
+    const row = (await snap(page)).state.piece.y;
+    await press(page, 'ArrowDown');
+    assert.ok((await snap(page)).state.piece.y >= row + 1, 'soft drop moves the piece down at least one row');
+    assert.equal((await snap(page)).score, 1, 'and scores 1');
+    await shot(page, '06-tetris-playing');
+
+    await press(page, 'p');
+    const frozen = (await snap(page)).state.piece.y;
+    await sleep(1200);
+    assert.equal((await snap(page)).state.piece.y, frozen, 'gravity is paused');
+    await shot(page, '07-tetris-paused');
+    await press(page, 'p');
+    await until(page, (s, y) => s.state.piece.y > y, frozen, 5000);
+
+    const before = (await snap(page)).score;
+    await press(page, ' ');
+    const dropped = await snap(page);
+    assert.ok(dropped.score >= before + 2, 'a hard drop scores 2 per row');
+    assert.equal(dropped.state.board.flat().filter(Boolean).length, 4, 'the piece locked into the stack');
+
+    for (let i = 0; i < 40; i += 1) {
+      if ((await snap(page)).screen === 'over') break;
+      await press(page, ' ');
+    }
+    const over = await snap(page);
+    assert.equal(over.screen, 'over', 'dropping every piece in the middle tops out');
+    assert.ok(over.result.score > 0 && over.result.isNewRecord);
+    await shot(page, '08-tetris-game-over');
+
+    await page.reload();
+    await page.waitForFunction(() => window.__arcade !== undefined);
+    await press(page, '2');
+    assert.equal((await snap(page)).record, over.result.score, 'the record is shown on the start screen after a reload');
+    assert.deepEqual(problems, []);
+    await close();
+  });
+
+  test('Wolf & Hare: wolf positions follow the keys, a bot catches eggs, idling ends the game after three misses', async () => {
+    const { page, problems, close } = await open({ seed: 9, timescale: 4 });
+    await press(page, '3');
+    assert.equal((await snap(page)).options.mode, 'A');
+    await press(page, 'Enter');
+    await until(page, (s) => s.screen === 'play');
+    const state = async () => (await snap(page)).state;
+    assert.equal((await state()).inactiveChute, 1, 'game A starts without the lower-left chute');
+
+    await press(page, '1');
+    assert.equal((await state()).wolf, 0);
+    await press(page, 'ArrowRight');
+    assert.equal((await state()).wolf, 2, 'right keeps the height: upper-left -> upper-right');
+    await press(page, 'ArrowDown');
+    assert.equal((await state()).wolf, 3);
+    await press(page, 'ArrowLeft');
+    assert.equal((await state()).wolf, 1);
+    await press(page, 'ArrowUp');
+    assert.equal((await state()).wolf, 0);
+    await press(page, '9');
+    assert.equal((await state()).wolf, 3);
+    await press(page, '7');
+    assert.equal((await state()).wolf, 1);
+    await press(page, '3');
+    assert.equal((await state()).wolf, 2);
+
+    const caught = await page.evaluate(async () => {
+      const keyFor = ['1', '7', '3', '9'];
+      const started = performance.now();
+      while (performance.now() - started < 40000) {
+        const { state, screen } = window.__arcade.snapshot();
+        if (screen !== 'play' || state.score >= 8) break;
+        if (state.eggs.length) {
+          const target = state.eggs.reduce((a, b) => (b.pos > a.pos ? b : a));
+          if (state.wolf !== target.chute) window.dispatchEvent(new KeyboardEvent('keydown', { key: keyFor[target.chute] }));
+        }
+        await new Promise((done) => setTimeout(done, 8));
+      }
+      const { state } = window.__arcade.snapshot();
+      return { score: state.score, penalty: state.penalty, over: state.over };
+    });
+    assert.ok(caught.score >= 8, `the bot caught ${caught.score} eggs`);
+    assert.ok(caught.penalty <= 1, `the bot missed at most one egg (penalty ${caught.penalty})`);
+    assert.equal(caught.over, false);
+    await shot(page, '09-wolf-playing');
+
+    await until(page, (s) => s.screen === 'over', null, 60000);
+    const over = await snap(page);
+    assert.ok(over.state.penalty >= 3);
+    assert.ok(over.result.score >= 8);
+    await shot(page, '10-wolf-game-over');
+    await press(page, 'Enter');
+    await until(page, (s) => s.screen === 'play');
+    assert.equal((await state()).penalty, 0, 'a replay starts fresh');
+    assert.equal((await state()).score, 0);
+    assert.deepEqual(problems, []);
+    await close();
+  });
+
+  test('Wolf & Hare: mode B uses all four chutes', async () => {
+    const { page, problems, close } = await open({ seed: 4 });
+    await press(page, '3', 'ArrowDown', 'ArrowRight', 'ArrowUp', 'Enter');
+    await until(page, (s) => s.screen === 'play');
+    const state = (await snap(page)).state;
+    assert.equal(state.mode, 'B');
+    assert.equal(state.inactiveChute, null);
+    assert.deepEqual(problems, []);
+    await close();
+  });
+
+  test('the game pauses by itself when the tab is hidden', async () => {
+    const { page, close } = await open();
+    await start(page, '2');
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    assert.equal((await snap(page)).screen, 'pause');
+    await close();
+  });
+
+  test('accessibility: announcements, labels, focus ring, tap-target sizes, sound toggle', async () => {
+    const { page, problems, close } = await open({ viewport: { width: 390, height: 844 }, dpr: 2 });
+    const announced = () => page.locator('#announcer').innerText();
+    assert.match(await announced(), /Menu gier/);
+    await press(page, 'ArrowDown');
+    assert.match(await announced(), /Tetris/);
+
+    const buttons = await page.locator('button[data-key]').evaluateAll((nodes) =>
+      nodes.map((node) => {
+        const box = node.getBoundingClientRect();
+        return { name: node.getAttribute('aria-label'), width: box.width, height: box.height };
+      }),
+    );
+    assert.equal(buttons.length, 16, '12 keypad keys + Navi + C + 2 scroll keys');
+    for (const button of buttons) {
+      assert.ok(button.name && button.name.length >= 1, 'every key has an accessible name');
+      assert.ok(button.width >= 36 && button.height >= 34, `${button.name} is at least 36x34 css px (${button.width.toFixed(0)}x${button.height.toFixed(0)})`);
+    }
+
+    await page.keyboard.press('Tab');
+    const focused = await page.evaluate(() => {
+      const element = document.activeElement;
+      return { key: element?.dataset?.key ?? null, outline: getComputedStyle(element).outlineStyle };
+    });
+    assert.notEqual(focused.key, null, 'Tab reaches the on-screen keys');
+    assert.notEqual(focused.outline, 'none', 'the focused key has a visible focus ring');
+
+    const toggle = page.locator('#sound');
+    assert.equal(await toggle.getAttribute('aria-pressed'), 'true');
+    await toggle.click();
+    assert.equal(await toggle.getAttribute('aria-pressed'), 'false');
+    await page.reload();
+    assert.equal(await page.locator('#sound').getAttribute('aria-pressed'), 'false', 'mute is remembered');
+    assert.deepEqual(problems, []);
+    await close();
+  });
+
+  test('Tab, Enter and Space keep their normal meaning on focused links, while the keyboard still plays', async () => {
+    const { page, context, problems, close } = await open();
+    await context.route(/^https:\/\/github\.com\//, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<title>stub</title>' }));
+    await page.evaluate(() => {
+      window.addEventListener('keydown', (event) => {
+        window.__lastKeydownPrevented = event.defaultPrevented;
+      });
+    });
+
+    for (let i = 0; i < 40 && !(await page.evaluate(() => document.activeElement?.matches('.fineprint a'))); i += 1) await page.keyboard.press('Tab');
+    assert.ok(await page.evaluate(() => document.activeElement?.matches('.fineprint a:focus-visible')), 'Tab reaches the scope.md link');
+    const [popup] = await Promise.all([page.waitForEvent('popup'), page.keyboard.press('Enter')]);
+    assert.match(popup.url(), /github\.com/, 'Enter follows the link (in a new tab, so the game is not lost)');
+    assert.equal(await page.evaluate(() => window.__lastKeydownPrevented), false, 'Enter on a focused link is not swallowed');
+    assert.equal((await snap(page)).screen, 'menu', "and it does not press the phone's Navi key");
+
+    // After leaving the link the keyboard drives the phone again.
+    await page.evaluate(() => document.activeElement.blur());
+    await press(page, 'Enter');
+    assert.equal((await snap(page)).screen, 'start');
+    assert.deepEqual(problems, []);
+    await close();
+  });
+
+  test('responsive: the phone fits ordinary screens; in short windows it stays usable and the page scrolls', async () => {
+    const cases = [
+      { name: 'mobile', viewport: { width: 390, height: 844 }, dpr: 3, fitsHeight: true },
+      { name: 'small-mobile', viewport: { width: 320, height: 568 }, dpr: 2, fitsHeight: true },
+      { name: 'laptop', viewport: { width: 1280, height: 720 }, dpr: 1, fitsHeight: true },
+      { name: 'desktop', viewport: { width: 1920, height: 1080 }, dpr: 1, fitsHeight: true },
+      { name: 'landscape-phone', viewport: { width: 667, height: 375 }, dpr: 2, fitsHeight: false },
+      { name: 'short-window', viewport: { width: 1280, height: 500 }, dpr: 1, fitsHeight: false },
+    ];
+    for (const { name, viewport, dpr, fitsHeight } of cases) {
+      const { page, problems, close } = await open({ viewport, dpr });
+      const layout = await page.evaluate(() => {
+        const phone = document.querySelector('#phone').getBoundingClientRect();
+        const canvas = document.querySelector('#lcd').getBoundingClientRect();
+        const glass = document.querySelector('#lcd-glass').getBoundingClientRect();
+        const keys = [...document.querySelectorAll('button[data-key]')].map((node) => node.getBoundingClientRect());
+        return {
+          phone: { top: phone.top, bottom: phone.bottom, left: phone.left, right: phone.right, width: phone.width },
+          canvasInsideGlass: canvas.left >= glass.left - 0.5 && canvas.right <= glass.right + 0.5 && canvas.top >= glass.top - 0.5 && canvas.bottom <= glass.bottom + 0.5,
+          canvasWidth: canvas.width,
+          smallestKey: { width: Math.min(...keys.map((box) => box.width)), height: Math.min(...keys.map((box) => box.height)) },
+          overflowX: document.documentElement.scrollWidth > innerWidth,
+          innerWidth,
+          innerHeight,
+        };
+      });
+      assert.ok(!layout.overflowX, `${name}: no horizontal scrolling`);
+      assert.ok(layout.phone.left >= 0 && layout.phone.right <= layout.innerWidth + 1, `${name}: the phone fits the viewport width`);
+      if (fitsHeight) assert.ok(layout.phone.top >= 0 && layout.phone.bottom <= layout.innerHeight + 1, `${name}: the phone fits the viewport height`);
+      else assert.ok(layout.phone.width >= 270, `${name}: the phone keeps a usable size instead of shrinking (${layout.phone.width.toFixed(0)} px)`);
+      assert.ok(layout.canvasInsideGlass, `${name}: the LCD is not clipped by its glass`);
+      assert.ok(layout.canvasWidth >= 120, `${name}: the LCD is big enough to read (${layout.canvasWidth.toFixed(0)} css px)`);
+      assert.ok(layout.smallestKey.width >= 24 && layout.smallestKey.height >= 24, `${name}: every key is at least 24x24 css px (WCAG 2.5.8), smallest ${layout.smallestKey.width.toFixed(0)}x${layout.smallestKey.height.toFixed(0)}`);
+      await shot(page, `11-layout-${name}`);
+      assert.deepEqual(problems, [], name);
+      await close();
+    }
+  });
+
+  test('random input in every game never causes an error (fuzz)', async () => {
+    const keys = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', 'Escape', 'p', ' ', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '#', 'a', 'd', 'w', 's', 'Backspace'];
+    for (const [game, seed] of [['1', 101], ['2', 102], ['3', 103]]) {
+      const { page, problems, close } = await open({ seed, timescale: 4 });
+      await press(page, game, 'Enter');
+      await page.evaluate(async ({ pool, count }) => {
+        let state = 12345;
+        const random = () => {
+          state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+          return state / 4294967296;
+        };
+        for (let i = 0; i < count; i += 1) {
+          window.dispatchEvent(new KeyboardEvent('keydown', { key: pool[Math.floor(random() * pool.length)], repeat: random() < 0.2 }));
+          if (i % 7 === 0) await new Promise((done) => setTimeout(done, 12));
+        }
+      }, { pool: keys, count: 1500 });
+      const snapshot = await snap(page);
+      assert.ok(['menu', 'start', 'play', 'pause', 'over'].includes(snapshot.screen), `game ${game}: valid screen ${snapshot.screen}`);
+      assert.deepEqual(problems, [], `game ${game}`);
+      await close();
+    }
+  });
+});

@@ -1,0 +1,87 @@
+# Game module contract
+
+Every game lives in `src/games/<id>.js` and is driven by the phone shell (`src/phone.js`). The shell owns menus,
+pause, game-over screens, records, sound and timing; a game only simulates and draws itself.
+
+```js
+import { createRng } from '../rng.js';
+
+export const meta = { /* see below */ };
+export function createGame(options = {}, { seed = 1 } = {}) { /* returns a game */ }
+```
+
+## `meta`
+
+| field        | type / example                                   | meaning |
+|--------------|--------------------------------------------------|---------|
+| `id`         | `'snake'`                                        | unique id, also the file name (`wolf-hare.js` → `'wolf-hare'`) |
+| `title`      | `'Wąż'`                                          | menu label; at most 12 characters in the 5×7 font |
+| `options`    | `[{ id, label, values, default, format? }]`      | pre-game options on the start screen (**at most 2**; may be `[]`). `label` ≤ 8 chars, formatted value ≤ 5 chars. `format(value)` returns the text shown |
+| `scoreKey`   | `(options) => 'snake'`                           | key under which the record is stored |
+| `repeatKeys` | `['4', '6', '8']`                                | keypad keys that auto-repeat while held (keyboard repeat and touch-and-hold) |
+| `controls`   | `['2 4 6 8  kierunek']`                          | Polish help lines shown under the phone |
+| `sounds`     | `{ eat: [[1400, 35]] }`                          | event `type` → tone pattern `[[frequencyHz, durationMs], …]` (0 Hz = rest) |
+
+## `createGame(options, { seed })` → game
+
+`options` holds the chosen value of every entry in `meta.options` (by `id`). `seed` seeds the game's only
+randomness source, `createRng(seed)`.
+
+| member            | contract |
+|-------------------|----------|
+| `update(dtMs)`    | advance the simulation by `dtMs` (0 < dt ≤ 100) using internal accumulators. **Frame-rate independent:** advancing 5 000 ms in 16 ms frames and in 100 ms frames (no input) must give the same state. No-op when the game is over |
+| `input(key)`      | `key` is a keypad key: `'0'`…`'9'`, `'*'`, `'#'`. Unknown keys are ignored. No-op when over |
+| `render(lcd)`     | draw the **whole** frame into the 84×48 `lcd` (`lcd.clear()` first) using only `lcd` primitives — no canvas, DOM, `fillText` |
+| `getScore()`      | current score (integer) |
+| `isOver()`        | `true` once the game has ended; stays `true` |
+| `getState()`      | deep-copied, JSON-serialisable snapshot (shape per game below). Mutating it must not affect the game |
+| `drainEvents()`   | returns and clears the events `[{ type, … }]` emitted since the previous call (used for sound and tests) |
+| `describe()`      | short Polish sentence for screen readers, e.g. `'Wynik 21. Poziom 3.'` |
+
+Pause, the pause/game-over overlays, high scores and restarting (= creating a new game) are **not** the game's job.
+The shell stops calling `update()` while paused.
+
+## Rules for game code
+
+1. No `Math.random`, `Date`, `performance`, timers, DOM or canvas. All randomness through `createRng(seed)`.
+2. Draw only through the `lcd` API (`src/lcd.js`): `clear`, `set`, `get`, `rect`, `frame`, `line`, `sprite`, `text`, `measure`,
+   `invert`. Text uses the bitmap fonts `'5x7'` and `'3x5'` (Polish letters supported, text is upper-cased automatically).
+3. Everything must fit the 84×48 screen. Tests render with `createLcd({ strict: true })`, which throws on any off-screen pixel
+   or missing glyph.
+4. Keep the display **legible**: nothing smaller than 2×2 px for gameplay objects unless the original needs it, no text on
+   top of gameplay, no clutter. Compare ASCII dumps (`lcd.toAscii()`) before declaring a layout done.
+5. Games never read each other and never import the shell.
+
+## `getState()` shapes (the page's e2e bots and the tests rely on these names)
+
+**Snake** — `{ score, over, won, level, maze, cols: 28, rows: 12, snake: [{x, y}, …] /* head first */,
+direction: 'up'|'down'|'left'|'right', food: {x, y} | null, bonus: {x, y, remaining} | null, eaten }`
+
+**Tetris** — `{ score, over, level, lines, board: number[20][10] /* 0 empty, 1…7 locked piece id */,
+piece: { type: 'I'|'O'|'T'|'S'|'Z'|'J'|'L', rotation: 0..3, x, y, cells: [{x, y}, …4] } | null, next: 'I'|…,
+clearing: boolean }`
+
+**Wolf & Hare** — `{ score, over, mode: 'A'|'B', penalty /* 0…3 in steps of 0.5 */, wolf: 0..3 /* 0 UL, 1 LL, 2 UR, 3 LR */,
+hare: boolean, lap, inactiveChute: 0..3 | null, eggs: [{chute: 0..3, pos: 0..4}, …],
+broken: [{chute: 0..3, ttl}, …] }`
+
+## Events
+
+Events are plain objects with a `type`; extra fields are optional. Every event type that should make a sound must have a
+pattern in `meta.sounds`.
+
+- Snake: `eat`, `bonus-spawn`, `bonus-eat`, `bonus-expire`, `crash`, `win`
+- Tetris: `move`, `rotate`, `lock`, `drop`, `clear` (`lines`), `level`, `over`
+- Wolf & Hare: `tick`, `catch`, `miss` (`half`), `hare-in`, `hare-out`, `penalty-reset`, `lap`, `over`
+
+## Tests (`tests/<id>.test.js`, `node:test` + `node:assert/strict`)
+
+Use `tests/helpers.js` (`renderFrame`, `run`, `press`) and `createLcd({ strict: true })`. Required for every game:
+
+- **Rules as in `scope.md`** — each rule with concrete numbers there has a test (scripted scenarios with a fixed seed).
+- **Determinism** — same seed + same inputs ⇒ same state; frame-size independence (16 ms vs 100 ms frames).
+- **Rendering** — every reachable screen (start, mid-game, game over, special states) renders without throwing in strict
+  mode, uses only 0/1 pixels, and is not blank; the frames of different states differ.
+- **Fuzz** — thousands of seeded random key presses and updates never throw and never violate the invariants listed in
+  the game's section of `scope.md` (for example: the snake never overlaps itself).
+- **Snapshots** — `getState()` is a deep copy.

@@ -1,340 +1,458 @@
+import { createRng } from '../rng.js';
+
+// Wilk i Zając — a redraw of the Elektronika IM-02 "Nu, pogodi!" (Game & Watch "Egg" clone).
+// Chutes and wolf positions: 0 upper-left, 1 lower-left, 2 upper-right, 3 lower-right.
+
 const WIDTH = 84;
 const HEIGHT = 48;
-const INITIAL_TICK_MS = 125;
-const SPAWN_INTERVAL = 16;
-const HARE_CYCLE = 80;
-const HARE_START = 48;
-const HARE_DURATION = 16;
 
-const COLORS = {
-  background: '#e5edc7',
-  track: '#87966e',
-  ink: '#263629',
-  house: '#536747',
+export const meta = {
+  id: 'wolf-hare',
+  title: 'Wilk i Zając',
+  options: [{ id: 'mode', label: 'TRYB', values: ['A', 'B'], default: 'A', format: (value) => value }],
+  scoreKey: (options = {}) => `wolf-hare-${options.mode === 'B' ? 'B' : 'A'}`,
+  repeatKeys: [],
+  controls: ['1 3 7 9  wilk w róg ekranu', '4 6  w lewo / w prawo', '2 8  kosz wyżej / niżej'],
+  sounds: {
+    tick: [[1100, 8]],
+    catch: [[1500, 45]],
+    miss: [[330, 110], [220, 170]],
+    'hare-in': [[900, 30], [1200, 40]],
+    'hare-out': [[1200, 30], [900, 40]],
+    'penalty-reset': [[900, 60], [1200, 60], [1600, 120]],
+    lap: [[1800, 55], [0, 45], [1800, 55], [0, 45], [1800, 55]],
+    over: [[420, 160], [330, 160], [250, 330]],
+  },
 };
 
-const TRACKS = [
-  [[22, 12], [22, 16], [23, 19], [22, 22], [22, 25], [22, 29]],
-  [[62, 12], [62, 16], [61, 19], [62, 22], [62, 25], [62, 29]],
-  [[38, 12], [35, 16], [32, 20], [29, 24], [25, 29], [22, 35]],
-  [[46, 12], [49, 16], [52, 20], [55, 24], [59, 29], [62, 35]],
-];
+// ---- rules --------------------------------------------------------------------------------------
 
-const TRACK_DURATIONS = [18, 18, 24, 24];
-const WOLF_POSITIONS = [
-  { x: 22, y: 29 },
-  { x: 62, y: 29 },
-  { x: 22, y: 35 },
-  { x: 62, y: 35 },
-];
-const NESTS = [22, 62, 38, 46];
-const WOLF_PIXELS = [
-  '00100100',
-  '01111110',
-  '11111111',
-  '01101110',
-  '00111100',
-  '01111110',
-  '01011010',
-];
-const HARE_PIXELS = [
-  '01010',
-  '01010',
-  '01110',
-  '11111',
-  '10101',
-  '01110',
-];
+const LAST_POS = 4; // an egg rolls over positions 0…4; the step after 4 catches or breaks it
+const MAX_PENALTY = 3;
+const BROKEN_MS = 800;
+const HARE_GAP_STEPS = { min: 20, max: 40 };
+const HARE_STAY_STEPS = 12;
+const RESET_SCORES = [200, 500];
+const LAP_SCORE = 999;
+const MAX_EGGS = { A: 3, B: 4 };
 
-function interpolateTrack(track, progress) {
-  const scaled = Math.min(progress, 1) * (track.length - 1);
-  const index = Math.min(Math.floor(scaled), track.length - 2);
-  const fraction = scaled - index;
-  const [x1, y1] = track[index];
-  const [x2, y2] = track[index + 1];
-  return {
-    x: x1 + (x2 - x1) * fraction,
-    y: y1 + (y2 - y1) * fraction,
-  };
+const TEMPO = { A: { start: 700, min: 160 }, B: { start: 560, min: 130 } };
+const HUNDRED_START = 0.89; // every full hundred starts at 89 % of the previous hundred's start …
+const HUNDRED_END = 0.82; // … and speeds up to 82 % of its own start by x99, so each hundred eases by 8.5 %
+const LAP_FACTOR = 0.8; // each lap after 999 is 20 % faster than the one before it
+
+const SPAWN_EVERY = {
+  A: [[0, 5], [100, 4], [300, 3], [600, 2]],
+  B: [[0, 4], [100, 3], [400, 2]],
+};
+
+// Milliseconds per egg step. Falls within each hundred, jumps back up by ≥ 5 % at every full
+// hundred, never drops below the mode's minimum and is faster in every later lap.
+export function tempoMs(mode, score, lap = 0) {
+  const { start, min } = TEMPO[mode] ?? TEMPO.A;
+  const hundred = Math.floor(score / 100);
+  const within = (score % 100) / 99;
+  const ms = start * HUNDRED_START ** hundred * (1 - (1 - HUNDRED_END) * within) * LAP_FACTOR ** lap;
+  return Math.max(min, Math.round(ms));
 }
 
-function createGame() {
-  let score;
-  let misses;
-  let penaltyHalfPoints;
-  let wolfPosition;
-  let eggs;
-  let spawnTimer;
-  let randomState;
-  let ticks;
-  let hareVisible;
-  let paused;
-  let over;
+// Egg steps between two spawns; shrinks with the score.
+export function spawnEvery(mode, score) {
+  const table = SPAWN_EVERY[mode] ?? SPAWN_EVERY.A;
+  let steps = table[0][1];
+  for (const [from, value] of table) if (score >= from) steps = value;
+  return steps;
+}
 
-  function restart() {
-    score = 0;
-    misses = 0;
-    penaltyHalfPoints = 0;
-    wolfPosition = 2;
-    eggs = [];
-    spawnTimer = 0;
-    randomState = 0x6d2b79f5;
-    ticks = 0;
-    hareVisible = false;
-    paused = false;
-    over = false;
+// Game A keeps one chute idle, depending on the penalty (0 → lower left, 0.5–1 → lower right,
+// 1.5–2 → upper left, 2.5 → upper right). Game B uses all four.
+export function inactiveChuteFor(penalty) {
+  if (penalty < 0.5) return 1;
+  if (penalty <= 1) return 3;
+  if (penalty <= 2) return 0;
+  return 2;
+}
+
+// Chutes that may receive a new egg (it appears at position 0). Every egg moves one position per
+// step, so eggs only ever arrive one tick apart; the rule below keeps it that way (no second egg
+// at position 0) and leaves the chosen chute's first two positions free.
+export function spawnCandidates(mode, penalty, eggs) {
+  if (eggs.length >= MAX_EGGS[mode] || eggs.some((egg) => egg.pos === 0)) return [];
+  const idle = mode === 'A' ? inactiveChuteFor(penalty) : null;
+  return [0, 1, 2, 3].filter(
+    (chute) => chute !== idle && !eggs.some((egg) => egg.chute === chute && egg.pos <= 1),
+  );
+}
+
+function formatPenalty(penalty) {
+  return String(penalty).replace('.', ',');
+}
+
+// ---- art ----------------------------------------------------------------------------------------
+// '#' lights a pixel, 'o' carves a hole, '.' is transparent (see lcd.sprite).
+
+export const SPRITES = {
+  egg: ['.#.', '###', '###', '.#.'],
+  // Faces right (the right-hand hens); the left-hand hens are mirrored. Tail towards the chute.
+  hen: [
+    '......#.#.',
+    '.....#####',
+    '#....#o###',
+    '##..#####.',
+    '#########.',
+    '.########.',
+    '..######..',
+    '...#..#...',
+  ],
+  // The same hen with her tail up, while a freshly laid egg sits at position 0.
+  henLaying: [
+    '#.....#.#.',
+    '##...#####',
+    '##...#o###',
+    '##..#####.',
+    '#########.',
+    '.########.',
+    '..######..',
+    '...#..#...',
+  ],
+  chick: ['....###..', '...#####.', '...#o####', '...#####.', '.#######.', '########.', '.######..', '..#..#...'],
+  chickHalf: ['....#', '...##', '...#o', '...##', '.####', '#####', '.####', '..#..'],
+  house: [
+    '........####.##.....',
+    '.....##########.....',
+    '..################..',
+    '####################',
+    '..##...........###..',
+    '..##...........###..',
+    '..##...........###..',
+    '..##...........###..',
+    '..##...........###..',
+    '..##...........###..',
+    '..################..',
+  ],
+  window: ['.....#.....', '.....#.....', '###########', '.....#.....', '.....#.....', '.....#.....'],
+  hare: ['.##.##.', '.##.##.', '.##.##.', '#######', '#o###o#', '.#####.'],
+  hareAlt: ['##...##', '.##.##.', '.##.##.', '#######', '#o###o#', '.#####.'],
+  shell: ['#.#.#.#.#', '#########', '.#######.', '..#####..'],
+  hatchling: ['..##..', '.#o##.', '##.##.', '.####.', '.####.', '..#.#.'],
+};
+
+const BASKET = ['#.....#', '#.....#', '##...##', '#######', '#######', '.#####.'];
+const TAIL = ['...#', '..##', '..##', '.###', '.###', '###.', '###.', '###.', '##..'];
+const HEAD = [
+  '.......#...#.',
+  '.......##.##.',
+  '......###.###',
+  '......#######',
+  '.....########',
+  '....#########',
+  '..###o#######',
+  '#############',
+  '###########..',
+  '.#########...',
+  '....#######..',
+];
+const TORSO = [
+  '..####..',
+  '.######.',
+  '########',
+  '########',
+  '########',
+  '........',
+  '########',
+  '########',
+  '........',
+  '########',
+  '########',
+  '........',
+  '########',
+  '########',
+  '########',
+  '########',
+];
+const LEGS = [
+  '..########',
+  '..###..###',
+  '..###..###',
+  '..###..###',
+  '..###..###',
+  '..###..###',
+  '#####.####',
+  '#####.####',
+];
+const ARM_HIGH = ['###', '###'];
+const ARM_LOW = [
+  '.##',
+  '.##',
+  '.##',
+  '.##',
+  '.##',
+  '##.',
+  '##.',
+  '##.',
+  '##.',
+  '##.',
+  '##.',
+  '##.',
+];
+
+// The wolf as [rows, x, y] layers for the left-facing pose; the right-facing pose is the mirror
+// image. Reaching the lower basket he crouches (head, torso and tail drop, the legs get shorter).
+export const WOLF_POSES = {
+  high: [[TAIL, 46, 33], [LEGS, 36, 39], [TORSO, 38, 23], [HEAD, 35, 12], [ARM_HIGH, 35, 28], [BASKET, 28, 27]],
+  low: [[TAIL, 46, 36], [LEGS.slice(3), 36, 42], [TORSO, 38, 26], [HEAD, 35, 15], [ARM_LOW, 35, 29], [BASKET, 28, 40]],
+};
+
+const EGG_W = 3;
+const EGG_H = 4;
+const HEN_W = 10;
+const HEN_H = 8;
+const WINDOW = { x: 4, y: 4 };
+const HARE = { x: 6, y: 4 };
+
+// Upper and lower chute of the left side (the right side is the mirror image). The hen sits on
+// the flat perch (rows `perch`, `perch + 1`); from `from` the 2 px thick chute slopes down to `to`.
+const CHUTE_ROWS = [
+  { perch: 20, from: [11, 20], to: [30, 25] },
+  { perch: 33, from: [11, 33], to: [30, 38] },
+];
+const EGG_CENTRES = [13, 17, 21, 25, 29];
+const POST_X = 22;
+const PENALTY_X = 26;
+const PENALTY_STEP = 11;
+
+function mirrorX(x, width = 1) {
+  return WIDTH - width - x;
+}
+
+function chuteY({ from, to }, x) {
+  return from[1] + Math.round(((x - from[0]) * (to[1] - from[1])) / (to[0] - from[0]));
+}
+
+function eggSlot(chute, pos) {
+  const row = CHUTE_ROWS[chute & 1];
+  const centre = EGG_CENTRES[pos];
+  const x = centre - 1;
+  return { x: chute >= 2 ? mirrorX(x, EGG_W) : x, y: chuteY(row, centre) - EGG_H - 1 };
+}
+
+function drawHouse(lcd, hare, blink) {
+  lcd.sprite(SPRITES.house, 0, 0);
+  if (!hare) lcd.sprite(SPRITES.window, WINDOW.x, WINDOW.y);
+  else lcd.sprite(blink ? SPRITES.hare : SPRITES.hareAlt, HARE.x, HARE.y);
+}
+
+function drawPenalty(lcd, penalty, blink) {
+  const full = Math.floor(penalty);
+  for (let i = 0; i < full; i += 1) lcd.sprite(SPRITES.chick, PENALTY_X + i * PENALTY_STEP, 1);
+  if (penalty > full && blink) lcd.sprite(SPRITES.chickHalf, PENALTY_X + full * PENALTY_STEP, 1);
+}
+
+function drawChutes(lcd, eggs) {
+  for (let chute = 0; chute < 4; chute += 1) {
+    const right = chute >= 2;
+    const row = CHUTE_ROWS[chute & 1];
+    const put = (x, y) => lcd.set(right ? mirrorX(x) : x, y);
+    for (let x = 0; x < row.from[0]; x += 1) {
+      put(x, row.perch);
+      put(x, row.perch + 1);
+    }
+    for (let x = row.from[0]; x <= row.to[0]; x += 1) {
+      put(x, chuteY(row, x));
+      put(x, chuteY(row, x) + 1);
+    }
+    for (let y = chuteY(row, POST_X) + 2; y < chuteY(row, POST_X) + 6; y += 1) put(POST_X, y);
+    const laying = eggs.some((egg) => egg.chute === chute && egg.pos === 0);
+    lcd.sprite(laying ? SPRITES.henLaying : SPRITES.hen, right ? mirrorX(1, HEN_W) : 1, row.perch - HEN_H, {
+      flipX: !right,
+    });
+  }
+}
+
+function drawBroken(lcd, chute) {
+  const right = chute >= 2;
+  lcd.sprite(SPRITES.shell, right ? mirrorX(17, 9) : 17, HEIGHT - 5, { flipX: right });
+  lcd.sprite(SPRITES.hatchling, right ? mirrorX(10, 6) : 10, HEIGHT - 7, { flipX: right });
+}
+
+function drawWolf(lcd, wolf) {
+  const right = wolf >= 2;
+  for (const [rows, x, y] of WOLF_POSES[wolf & 1 ? 'low' : 'high']) {
+    lcd.sprite(rows, right ? mirrorX(x, rows[0].length) : x, y, { flipX: right });
+  }
+}
+
+// Draws one whole frame from a plain scene description (the game's state plus the blink phase).
+export function drawScene(lcd, { score, penalty, wolf, hare, eggs, broken, blink = true }) {
+  lcd.clear();
+  drawHouse(lcd, hare, blink);
+  lcd.text(String(score).padStart(3, '0'), WIDTH - 1, 1, { align: 'right' });
+  drawPenalty(lcd, penalty, blink);
+  drawChutes(lcd, eggs);
+  lcd.rect(0, HEIGHT - 1, WIDTH, 1);
+  for (const { chute, pos } of eggs) {
+    const { x, y } = eggSlot(chute, pos);
+    lcd.sprite(SPRITES.egg, x, y);
+  }
+  for (const { chute } of broken) drawBroken(lcd, chute);
+  drawWolf(lcd, wolf);
+}
+
+// ---- game ---------------------------------------------------------------------------------------
+
+const BLINK_MS = 300;
+
+export function createGame(options = {}, { seed = 1 } = {}) {
+  const mode = options?.mode === 'B' ? 'B' : 'A';
+  const rng = createRng(seed);
+
+  let score = 0;
+  let lap = 0;
+  let penalty = 0;
+  let wolf = 1;
+  let hare = false;
+  let over = false;
+  let eggs = [];
+  let broken = [];
+  let events = [];
+  let sinceSpawn = spawnEvery(mode, 0);
+  let hareSteps = rng.range(HARE_GAP_STEPS.min, HARE_GAP_STEPS.max);
+  let sinceStep = 0;
+  let clock = 0;
+
+  function input(key) {
+    if (over) return;
+    const row = wolf & 1;
+    const side = wolf >> 1;
+    switch (key) {
+      case '1': wolf = 0; break;
+      case '7': wolf = 1; break;
+      case '3': wolf = 2; break;
+      case '9': wolf = 3; break;
+      case '4': wolf = row; break;
+      case '6': wolf = 2 + row; break;
+      case '2': wolf = side * 2; break;
+      case '8': wolf = side * 2 + 1; break;
+      default:
+    }
   }
 
-  function nextTrack() {
-    randomState ^= randomState << 13;
-    randomState ^= randomState >>> 17;
-    randomState ^= randomState << 5;
-    randomState >>>= 0;
-    return randomState & 3;
+  function catchEgg(chute, outcome) {
+    const wrapped = score >= LAP_SCORE;
+    score = wrapped ? 0 : score + 1;
+    outcome.push({ type: 'catch', chute, score });
+    if (wrapped) {
+      lap += 1;
+      outcome.push({ type: 'lap', lap });
+    }
+    if (RESET_SCORES.includes(score)) {
+      outcome.push({ type: 'penalty-reset', score, cleared: penalty });
+      penalty = 0;
+    }
   }
 
-  function getFallSpeed() {
-    return 1 + Math.min(score, 20) * 0.075;
+  function breakEgg(chute, outcome) {
+    const half = hare;
+    penalty = Math.min(MAX_PENALTY, penalty + (half ? 0.5 : 1));
+    broken.push({ chute, ttl: BROKEN_MS });
+    outcome.push({ type: 'miss', chute, half, penalty });
   }
 
-  function getSpawnInterval() {
-    return Math.max(6, SPAWN_INTERVAL - Math.floor(score / 3));
+  // One tick of the game clock: every egg rolls one position; the step after position 4 resolves it.
+  function step() {
+    const outcome = [];
+    const rolled = eggs.length > 0;
+    const stillRolling = [];
+    for (const egg of eggs) {
+      egg.pos += 1;
+      if (egg.pos <= LAST_POS) stillRolling.push(egg);
+      else if (egg.chute === wolf) catchEgg(egg.chute, outcome);
+      else breakEgg(egg.chute, outcome);
+    }
+    eggs = stillRolling;
+
+    if (penalty >= MAX_PENALTY) {
+      over = true;
+      outcome.push({ type: 'over', score });
+      events.push({ type: 'tick' }, ...outcome);
+      return;
+    }
+
+    hareSteps -= 1;
+    if (hareSteps === 0) {
+      hare = !hare;
+      hareSteps = hare ? HARE_STAY_STEPS : rng.range(HARE_GAP_STEPS.min, HARE_GAP_STEPS.max);
+      outcome.push({ type: hare ? 'hare-in' : 'hare-out' });
+    }
+
+    sinceSpawn += 1;
+    let spawned = false;
+    if (sinceSpawn >= spawnEvery(mode, score)) {
+      const candidates = spawnCandidates(mode, penalty, eggs);
+      if (candidates.length > 0) {
+        eggs.push({ chute: rng.pick(candidates), pos: 0 });
+        sinceSpawn = 0;
+        spawned = true;
+      }
+    }
+
+    if (rolled || spawned) events.push({ type: 'tick' });
+    events.push(...outcome);
   }
 
-  function getScore() {
-    return score;
+  function elapse(ms) {
+    clock += ms;
+    for (const crash of broken) crash.ttl -= ms;
+    broken = broken.filter((crash) => crash.ttl > 0);
+  }
+
+  function update(dtMs) {
+    if (over || !(dtMs > 0) || !Number.isFinite(dtMs)) return;
+    let left = dtMs;
+    while (left > 0) {
+      const need = tempoMs(mode, score, lap) - sinceStep;
+      if (need > left) {
+        elapse(left);
+        sinceStep += left;
+        return;
+      }
+      elapse(need);
+      left -= need;
+      sinceStep = 0;
+      step();
+      if (over) return;
+    }
   }
 
   function getState() {
     return {
       score,
-      misses,
-      penaltyHalfPoints,
-      wolfPosition,
-      eggs: eggs.map((egg) => ({
-        track: egg.track,
-        progress: egg.progress,
-        ...interpolateTrack(TRACKS[egg.track], egg.progress),
-      })),
-      spawnTimer,
-      ticks,
-      hareVisible,
-      paused,
       over,
+      mode,
+      penalty,
+      wolf,
+      hare,
+      lap,
+      inactiveChute: mode === 'A' ? inactiveChuteFor(penalty) : null,
+      eggs: eggs.map(({ chute, pos }) => ({ chute, pos })),
+      broken: broken.map(({ chute, ttl }) => ({ chute, ttl })),
     };
   }
-
-  function getStatus() {
-    if (over) {
-      return {
-        over: true,
-        message: 'Koniec gry — wybierz 3 lub naciśnij OK.',
-      };
-    }
-
-    return {
-      over: false,
-      message: paused ? 'Pauza' : '',
-    };
-  }
-
-  function getTickMs() {
-    return Math.max(60, INITIAL_TICK_MS - score * 3);
-  }
-
-  function input(action) {
-    if (action === 'confirm' && over) {
-      restart();
-      return;
-    }
-    if (over) return;
-
-    if (action === 'pause') {
-      paused = !paused;
-      return;
-    }
-    if (paused) return;
-
-    const column = wolfPosition % 2;
-    const row = Math.floor(wolfPosition / 2);
-    if (action === 'left') wolfPosition = row * 2;
-    else if (action === 'right') wolfPosition = row * 2 + 1;
-    else if (action === 'up') wolfPosition = column;
-    else if (action === 'down') wolfPosition = 2 + column;
-  }
-
-  function step() {
-    if (over || paused) return;
-
-    ticks += 1;
-    const cyclePosition = ticks % HARE_CYCLE;
-    hareVisible = cyclePosition >= HARE_START
-      && cyclePosition < HARE_START + HARE_DURATION;
-
-    const fallSpeed = getFallSpeed();
-    const remainingEggs = [];
-
-    for (const egg of eggs) {
-      egg.progress += fallSpeed / TRACK_DURATIONS[egg.track];
-      if (egg.progress >= 1) {
-        if (egg.track === wolfPosition) {
-          score += 1;
-        } else {
-          misses += 1;
-          penaltyHalfPoints += hareVisible ? 1 : 2;
-          if (penaltyHalfPoints >= 6) {
-            over = true;
-            break;
-          }
-        }
-      } else {
-        remainingEggs.push(egg);
-      }
-    }
-
-    eggs = over ? [] : remainingEggs;
-    if (over) return;
-
-    spawnTimer += 1;
-    if (spawnTimer >= getSpawnInterval()) {
-      spawnTimer = 0;
-      const track = nextTrack();
-      eggs.push({ track, progress: 0 });
-    }
-  }
-
-  function drawHouse(ctx) {
-    ctx.fillStyle = COLORS.house;
-    ctx.fillRect(1, 12, 17, 7);
-    ctx.fillRect(3, 10, 13, 2);
-    ctx.fillRect(5, 9, 9, 1);
-    ctx.fillRect(7, 8, 5, 1);
-    ctx.fillStyle = COLORS.background;
-    ctx.fillRect(3, 13, 13, 4);
-    ctx.fillRect(8, 15, 3, 4);
-    ctx.fillStyle = COLORS.ink;
-    ctx.fillRect(5, 14, 2, 2);
-    ctx.fillRect(12, 14, 2, 2);
-    ctx.fillRect(8, 18, 3, 1);
-
-    if (hareVisible) {
-      ctx.fillStyle = COLORS.ink;
-      for (let y = 0; y < HARE_PIXELS.length; y += 1) {
-        for (let x = 0; x < HARE_PIXELS[y].length; x += 1) {
-          if (HARE_PIXELS[y][x] === '1') ctx.fillRect(8 + x, 11 + y, 1, 1);
-        }
-      }
-    }
-  }
-
-  function drawChicken(ctx, centerX) {
-    const top = 8;
-    ctx.fillStyle = COLORS.ink;
-    ctx.fillRect(centerX - 2, top + 2, 5, 3);
-    ctx.fillRect(centerX + 1, top, 3, 3);
-    ctx.fillRect(centerX + 4, top + 1, 2, 1);
-    ctx.fillRect(centerX + 2, top - 1, 1, 1);
-    ctx.fillRect(centerX - 1, top + 5, 1, 2);
-    ctx.fillRect(centerX + 2, top + 5, 1, 2);
-    ctx.fillRect(centerX - 4, top + 7, 9, 1);
-    ctx.fillStyle = COLORS.background;
-    ctx.fillRect(centerX + 2, top + 1, 1, 1);
-  }
-
-  function drawTrack(ctx, points) {
-    ctx.fillStyle = COLORS.track;
-    for (let segment = 0; segment < points.length - 1; segment += 1) {
-      const [x1, y1] = points[segment];
-      const [x2, y2] = points[segment + 1];
-      const steps = Math.max(Math.abs(x2 - x1), Math.abs(y2 - y1));
-      for (let step = 0; step <= steps; step += 2) {
-        const ratio = steps === 0 ? 0 : step / steps;
-        const x = Math.round(x1 + (x2 - x1) * ratio);
-        const y = Math.round(y1 + (y2 - y1) * ratio);
-        ctx.fillRect(x, y, 2, 1);
-        ctx.fillRect(x, y + 2, 2, 1);
-      }
-    }
-  }
-
-  function drawEgg(ctx, egg) {
-    const { x, y } = interpolateTrack(TRACKS[egg.track], egg.progress);
-    const eggX = Math.round(x);
-    const eggY = Math.round(y) - 3;
-    ctx.fillStyle = COLORS.ink;
-    ctx.fillRect(eggX, eggY, 2, 1);
-    ctx.fillRect(eggX - 1, eggY + 1, 4, 3);
-    ctx.fillRect(eggX, eggY + 4, 2, 1);
-    ctx.fillStyle = COLORS.background;
-    ctx.fillRect(eggX, eggY + 2, 1, 1);
-  }
-
-  function drawWolf(ctx) {
-    const { x, y } = WOLF_POSITIONS[wolfPosition];
-    const facesRight = wolfPosition % 2 === 0;
-    ctx.fillStyle = COLORS.ink;
-
-    for (let row = 0; row < WOLF_PIXELS.length; row += 1) {
-      const pixels = facesRight ? WOLF_PIXELS[row].split('').reverse() : WOLF_PIXELS[row];
-      for (let column = 0; column < pixels.length; column += 1) {
-        if (pixels[column] === '1') {
-          ctx.fillRect(x - 4 + column, y - 7 + row, 1, 1);
-        }
-      }
-    }
-
-    ctx.fillRect(x - 5, y + 1, 10, 1);
-    ctx.fillRect(x - 4, y + 2, 1, 2);
-    ctx.fillRect(x + 3, y + 2, 1, 2);
-    ctx.fillRect(x - 3, y + 4, 7, 1);
-  }
-
-  function render(ctx) {
-    ctx.fillStyle = COLORS.background;
-    ctx.fillRect(0, 0, WIDTH, HEIGHT);
-
-    ctx.fillStyle = COLORS.ink;
-    ctx.font = '6px monospace';
-    ctx.textBaseline = 'top';
-    ctx.fillText(`WYNIK ${score}`, 2, 1);
-    ctx.fillText(`KARA ${(penaltyHalfPoints / 2).toFixed(1)}`, 53, 1);
-    ctx.fillRect(0, 7, WIDTH, 1);
-
-    drawHouse(ctx);
-    for (const track of TRACKS) drawTrack(ctx, track);
-    for (const nest of NESTS) drawChicken(ctx, nest);
-    for (const egg of eggs) drawEgg(ctx, egg);
-    ctx.fillStyle = COLORS.track;
-    ctx.fillRect(0, 46, WIDTH, 2);
-    drawWolf(ctx);
-
-    if (paused || over) {
-      ctx.fillStyle = COLORS.background;
-      ctx.fillRect(20, 18, 44, 11);
-      ctx.fillStyle = COLORS.ink;
-      ctx.fillRect(20, 18, 44, 1);
-      ctx.fillRect(20, 28, 44, 1);
-      ctx.font = '6px monospace';
-      ctx.textAlign = 'center';
-      ctx.fillText(over ? 'KONIEC GRY' : 'PAUZA', WIDTH / 2, 21);
-      ctx.textAlign = 'left';
-    }
-  }
-
-  restart();
 
   return {
-    title: 'Wilk i Zając',
-    instructions: 'Złap jajka na czterech torach. Lewo/prawo wybiera stronę, góra/dół poziom wilka. Zając w domku zmniejsza karę za nieudany chwyt.',
-    getScore,
-    getState,
-    getStatus,
-    getTickMs,
+    update,
     input,
-    step,
-    render,
-    restart,
+    render(lcd) {
+      drawScene(lcd, { score, penalty, wolf, hare, eggs, broken, blink: Math.floor(clock / BLINK_MS) % 2 === 0 });
+    },
+    getScore: () => score,
+    isOver: () => over,
+    getState,
+    drainEvents() {
+      const drained = events;
+      events = [];
+      return drained;
+    },
+    describe: () => `Wynik ${score}. Kary ${formatPenalty(penalty)}.`,
   };
 }
-
-export { createGame };

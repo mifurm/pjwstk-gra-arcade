@@ -1,326 +1,455 @@
-const WIDTH = 10;
-const HEIGHT = 20;
-const CELL = 2;
-const FIELD_X = 2;
-const FIELD_Y = 3;
-const LCD = "#e8efc9";
-const INK = "#142014";
+import { createRng } from '../rng.js';
 
-const SHAPES = {
-  I: [[0, 1], [1, 1], [2, 1], [3, 1]],
-  O: [[1, 0], [2, 0], [1, 1], [2, 1]],
-  T: [[1, 0], [0, 1], [1, 1], [2, 1]],
-  S: [[1, 0], [2, 0], [0, 1], [1, 1]],
-  Z: [[0, 0], [1, 0], [1, 1], [2, 1]],
-  J: [[0, 0], [0, 1], [1, 1], [2, 1]],
-  L: [[2, 0], [0, 1], [1, 1], [2, 1]],
+export const meta = {
+  id: 'tetris',
+  title: 'Tetris',
+  options: [{ id: 'level', label: 'POZIOM', values: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], default: 0 }],
+  scoreKey: () => 'tetris',
+  repeatKeys: ['4', '6', '8'],
+  controls: [
+    '4 6  w lewo / w prawo',
+    '2 3  obrót w prawo',
+    '1  obrót w lewo',
+    '8  szybkie opadanie',
+    '5  twardy zrzut',
+  ],
+  sounds: {
+    move: [[900, 6]],
+    rotate: [[1300, 9]],
+    lock: [[240, 26]],
+    drop: [[640, 9], [340, 14]],
+    clear: [[880, 45], [1175, 45], [1480, 45], [1760, 90]],
+    level: [[1320, 55], [0, 12], [1320, 55], [1760, 120]],
+    over: [[330, 130], [262, 130], [196, 130], [131, 340]],
+  },
 };
 
-const FONT = {
-  A: ["010", "101", "111", "101", "101"],
-  B: ["110", "101", "110", "101", "110"],
-  C: ["011", "100", "100", "100", "011"],
-  D: ["110", "101", "101", "101", "110"],
-  E: ["111", "100", "110", "100", "111"],
-  G: ["011", "100", "101", "101", "011"],
-  I: ["111", "010", "010", "010", "111"],
-  L: ["100", "100", "100", "100", "111"],
-  M: ["101", "111", "111", "101", "101"],
-  N: ["101", "111", "111", "111", "101"],
-  O: ["010", "101", "101", "101", "010"],
-  P: ["110", "101", "110", "100", "100"],
-  R: ["110", "101", "110", "101", "101"],
-  S: ["011", "100", "010", "001", "110"],
-  T: ["111", "010", "010", "010", "010"],
-  V: ["101", "101", "101", "101", "010"],
-  W: ["101", "101", "111", "111", "101"],
-  X: ["101", "101", "010", "101", "101"],
-  U: ["101", "101", "101", "101", "111"],
-  "0": ["111", "101", "101", "101", "111"],
-  "1": ["010", "110", "010", "010", "111"],
-  "2": ["110", "001", "010", "100", "111"],
-  "3": ["110", "001", "010", "001", "110"],
-  "4": ["101", "101", "111", "001", "001"],
-  "5": ["111", "100", "110", "001", "110"],
-  "6": ["011", "100", "110", "101", "010"],
-  "7": ["111", "001", "010", "010", "010"],
-  "8": ["010", "101", "010", "101", "010"],
-  "9": ["010", "101", "011", "001", "110"],
+const COLS = 10;
+const ROWS = 20;
+const TYPES = ['I', 'O', 'T', 'S', 'Z', 'J', 'L'];
+
+const GRAVITY_MS = [800, 720, 640, 560, 480, 400, 320, 240, 160, 100];
+const GRAVITY_MS_LEVELS_10_12 = 80;
+const GRAVITY_MS_LEVELS_13_UP = 60;
+const LOCK_DELAY_MS = 500;
+const MAX_LOCK_RESETS = 15;
+const CLEAR_PHASE_MS = 80;
+const CLEAR_PHASES = 4;
+const CLEAR_MS = CLEAR_PHASE_MS * CLEAR_PHASES;
+const LINE_POINTS = [0, 40, 100, 300, 1200];
+const SOFT_DROP_POINTS = 1;
+const HARD_DROP_POINTS = 2;
+// One hidden row above the field: pieces spawn into it and may never climb higher.
+const TOP_ROW = -1;
+
+function gravityMs(level) {
+  if (level < GRAVITY_MS.length) return GRAVITY_MS[level];
+  return level <= 12 ? GRAVITY_MS_LEVELS_10_12 : GRAVITY_MS_LEVELS_13_UP;
+}
+
+// Spawn orientation of every piece inside its square bounding box (SRS); the other three
+// orientations are the same cells rotated clockwise inside that box.
+const SPAWN_SHAPES = {
+  I: { size: 4, cells: [[0, 1], [1, 1], [2, 1], [3, 1]] },
+  O: { size: 2, cells: [[0, 0], [1, 0], [0, 1], [1, 1]] },
+  T: { size: 3, cells: [[1, 0], [0, 1], [1, 1], [2, 1]] },
+  S: { size: 3, cells: [[1, 0], [2, 0], [0, 1], [1, 1]] },
+  Z: { size: 3, cells: [[0, 0], [1, 0], [1, 1], [2, 1]] },
+  J: { size: 3, cells: [[0, 0], [0, 1], [1, 1], [2, 1]] },
+  L: { size: 3, cells: [[2, 0], [0, 1], [1, 1], [2, 1]] },
 };
 
-function copyShape(shape) {
-  return shape.map(([x, y]) => [x, y]);
+const SHAPES = Object.fromEntries(
+  Object.entries(SPAWN_SHAPES).map(([type, { size, cells }]) => {
+    const states = [cells];
+    for (let turn = 1; turn < 4; turn += 1) {
+      states.push(states[turn - 1].map(([x, y]) => [size - 1 - y, x]));
+    }
+    return [type, states];
+  }),
+);
+
+// SRS wall kicks exactly as published (keys 'from>to', offsets [dx, dy] with y pointing UP);
+// the game flips dy because board rows grow downwards.
+const KICKS_JLSTZ = {
+  '0>1': [[0, 0], [-1, 0], [-1, 1], [0, -2], [-1, -2]],
+  '1>0': [[0, 0], [1, 0], [1, -1], [0, 2], [1, 2]],
+  '1>2': [[0, 0], [1, 0], [1, -1], [0, 2], [1, 2]],
+  '2>1': [[0, 0], [-1, 0], [-1, 1], [0, -2], [-1, -2]],
+  '2>3': [[0, 0], [1, 0], [1, 1], [0, -2], [1, -2]],
+  '3>2': [[0, 0], [-1, 0], [-1, -1], [0, 2], [-1, 2]],
+  '3>0': [[0, 0], [-1, 0], [-1, -1], [0, 2], [-1, 2]],
+  '0>3': [[0, 0], [1, 0], [1, 1], [0, -2], [1, -2]],
+};
+
+const KICKS_I = {
+  '0>1': [[0, 0], [-2, 0], [1, 0], [-2, -1], [1, 2]],
+  '1>0': [[0, 0], [2, 0], [-1, 0], [2, 1], [-1, -2]],
+  '1>2': [[0, 0], [-1, 0], [2, 0], [-1, 2], [2, -1]],
+  '2>1': [[0, 0], [1, 0], [-2, 0], [1, -2], [-2, 1]],
+  '2>3': [[0, 0], [2, 0], [-1, 0], [2, 1], [-1, -2]],
+  '3>2': [[0, 0], [-2, 0], [1, 0], [-2, -1], [1, 2]],
+  '3>0': [[0, 0], [1, 0], [-2, 0], [1, -2], [-2, 1]],
+  '0>3': [[0, 0], [-1, 0], [2, 0], [-1, 2], [2, -1]],
+};
+
+function cellsOf(type, rotation, x, y) {
+  return SHAPES[type][rotation].map(([dx, dy]) => ({ x: x + dx, y: y + dy }));
 }
 
-function dimensions(cells) {
-  return {
-    width: Math.max(...cells.map(([x]) => x)) + 1,
-    height: Math.max(...cells.map(([, y]) => y)) + 1,
-  };
+function sanitizeLevel(value) {
+  const level = Math.trunc(Number(value));
+  return Number.isFinite(level) && level > 0 ? level : 0;
 }
 
-function rotateShape(cells) {
-  const { height } = dimensions(cells);
-  const rotated = cells.map(([x, y]) => [height - 1 - y, x]);
-  const minX = Math.min(...rotated.map(([x]) => x));
-  const minY = Math.min(...rotated.map(([, y]) => y));
-  return rotated.map(([x, y]) => [x - minX, y - minY]);
-}
+export function createGame(options = {}, { seed = 1 } = {}) {
+  const startLevel = sanitizeLevel(options?.level);
+  const rng = createRng(seed);
+  const board = Array.from({ length: ROWS }, () => new Array(COLS).fill(0));
+  const queue = [];
+  let piece = null;
+  let score = 0;
+  let lines = 0;
+  let level = startLevel;
+  let over = false;
+  let events = [];
 
-function shuffledBag() {
-  const bag = Object.keys(SHAPES);
-  for (let i = bag.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [bag[i], bag[j]] = [bag[j], bag[i]];
-  }
-  return bag;
-}
+  let fallTimer = 0;
+  let lockTimer = 0;
+  let lockResets = 0;
+  let lowestRow = 0;
+  let grounded = false;
+  let clearTimer = 0;
+  let clearRows = [];
 
-function drawText(ctx, text, x, y, color = INK) {
-  ctx.fillStyle = color;
-  let cursor = x;
-  for (const char of String(text).toUpperCase()) {
-    const glyph = FONT[char];
-    if (glyph) {
-      for (let row = 0; row < glyph.length; row += 1) {
-        for (let col = 0; col < glyph[row].length; col += 1) {
-          if (glyph[row][col] === "1") {
-            ctx.fillRect(cursor + col, y + row, 1, 1);
-          }
-        }
-      }
+  const emit = (type, extra = {}) => events.push({ type, ...extra });
+
+  function fits(type, rotation, x, y) {
+    for (const [dx, dy] of SHAPES[type][rotation]) {
+      const cx = x + dx;
+      const cy = y + dy;
+      if (cx < 0 || cx >= COLS || cy < TOP_ROW || cy >= ROWS) return false;
+      if (cy >= 0 && board[cy][cx] !== 0) return false;
     }
-    cursor += char === " " ? 2 : 4;
-  }
-}
-
-export function createGame() {
-  let board;
-  let bag;
-  let current;
-  let nextType;
-  let score;
-  let lines;
-  let level;
-  let over;
-  let paused;
-
-  function takeType() {
-    if (bag.length === 0) bag = shuffledBag();
-    return bag.pop();
+    return true;
   }
 
-  function makePiece(type) {
-    const cells = copyShape(SHAPES[type]);
-    const { width } = dimensions(cells);
-    return {
-      type,
-      cells,
-      x: Math.floor((WIDTH - width) / 2),
-      y: 0,
-    };
-  }
+  const canFall = () => fits(piece.type, piece.rotation, piece.x, piece.y + 1);
+  const bottomOf = () => piece.y + Math.max(...SHAPES[piece.type][piece.rotation].map(([, dy]) => dy));
 
-  function collides(piece, dx = 0, dy = 0, cells = piece.cells) {
-    return cells.some(([x, y]) => {
-      const boardX = piece.x + x + dx;
-      const boardY = piece.y + y + dy;
-      return boardX < 0
-        || boardX >= WIDTH
-        || boardY >= HEIGHT
-        || (boardY >= 0 && board[boardY][boardX] !== null);
-    });
-  }
-
-  function spawnPiece() {
-    const type = nextType;
-    nextType = takeType();
-    current = makePiece(type);
-    if (collides(current)) over = true;
-  }
-
-  function clearLines() {
-    let cleared = 0;
-    for (let y = HEIGHT - 1; y >= 0; y -= 1) {
-      if (board[y].every((cell) => cell !== null)) {
-        board.splice(y, 1);
-        board.unshift(Array(WIDTH).fill(null));
-        cleared += 1;
-        y += 1;
-      }
+  // Called after the piece moved, turned or fell. Reaching a lower row than ever before starts a
+  // fresh lock delay; a move or turn made while resting restarts it, at most MAX_LOCK_RESETS times
+  // per piece (so lifting the piece with kicks cannot stall forever either).
+  function settle(wasGrounded) {
+    const bottom = bottomOf();
+    if (bottom > lowestRow) {
+      lowestRow = bottom;
+      lockTimer = 0;
+    } else if (wasGrounded && lockResets < MAX_LOCK_RESETS) {
+      lockResets += 1;
+      lockTimer = 0;
     }
-    if (cleared > 0) {
-      const points = [0, 40, 100, 300, 1200][cleared] ?? 1200;
-      score += points * level;
-      lines += cleared;
-      level = Math.floor(lines / 10) + 1;
+    grounded = !canFall();
+  }
+
+  function finish() {
+    over = true;
+    piece = null;
+    clearRows = [];
+    emit('over');
+  }
+
+  function spawn() {
+    while (queue.length < 2) queue.push(...rng.shuffle(TYPES));
+    const type = queue.shift();
+    const x = Math.floor((COLS - SPAWN_SHAPES[type].size) / 2);
+    if (!fits(type, 0, x, TOP_ROW)) {
+      finish();
+      return;
+    }
+    piece = { type, rotation: 0, x, y: TOP_ROW };
+    // The spawn row is hidden above the field: step into view straight away when there is room.
+    if (canFall()) piece.y += 1;
+    fallTimer = 0;
+    lockTimer = 0;
+    lockResets = 0;
+    lowestRow = bottomOf();
+    grounded = !canFall();
+  }
+
+  function fullRows() {
+    const rows = [];
+    for (let y = 0; y < ROWS; y += 1) {
+      if (board[y].every((cell) => cell !== 0)) rows.push(y);
+    }
+    return rows;
+  }
+
+  function startClear(rows) {
+    score += LINE_POINTS[rows.length] * (level + 1);
+    lines += rows.length;
+    emit('clear', { lines: rows.length });
+    const reached = Math.max(startLevel, Math.floor(lines / 10));
+    if (reached > level) {
+      level = reached;
+      emit('level', { level });
+    }
+    clearRows = rows;
+    clearTimer = 0;
+  }
+
+  function finishClear() {
+    const kept = board.filter((_, y) => !clearRows.includes(y));
+    const emptied = Array.from({ length: clearRows.length }, () => new Array(COLS).fill(0));
+    board.splice(0, ROWS, ...emptied, ...kept);
+    clearRows = [];
+    clearTimer = 0;
+    spawn();
+  }
+
+  function lock() {
+    const id = TYPES.indexOf(piece.type) + 1;
+    let lockedOut = false;
+    for (const cell of cellsOf(piece.type, piece.rotation, piece.x, piece.y)) {
+      if (cell.y < 0) lockedOut = true;
+      else board[cell.y][cell.x] = id;
+    }
+    piece = null;
+    emit('lock');
+    if (lockedOut) {
+      finish();
+      return;
+    }
+    const rows = fullRows();
+    if (rows.length > 0) startClear(rows);
+    else spawn();
+  }
+
+  function shift(dx) {
+    if (!fits(piece.type, piece.rotation, piece.x + dx, piece.y)) return;
+    const wasGrounded = grounded;
+    piece.x += dx;
+    settle(wasGrounded);
+    emit('move', { dx, dy: 0 });
+  }
+
+  function turn(direction) {
+    if (piece.type === 'O') return;
+    const from = piece.rotation;
+    const to = (from + direction + 4) % 4;
+    const kicks = (piece.type === 'I' ? KICKS_I : KICKS_JLSTZ)[`${from}>${to}`];
+    for (const [dx, dy] of kicks) {
+      const x = piece.x + dx;
+      const y = piece.y - dy;
+      if (!fits(piece.type, to, x, y)) continue;
+      const wasGrounded = grounded;
+      piece.rotation = to;
+      piece.x = x;
+      piece.y = y;
+      settle(wasGrounded);
+      emit('rotate', { direction });
+      return;
     }
   }
 
-  function lockPiece() {
-    for (const [x, y] of current.cells) {
-      const boardY = current.y + y;
-      const boardX = current.x + x;
-      if (boardY < 0) {
-        over = true;
-        return;
-      }
-      board[boardY][boardX] = current.type;
-    }
-    clearLines();
-    spawnPiece();
-  }
-
-  function move(dx, dy) {
-    if (!collides(current, dx, dy)) {
-      current.x += dx;
-      current.y += dy;
-      return true;
-    }
-    return false;
+  function softDrop() {
+    if (!canFall()) return;
+    piece.y += 1;
+    fallTimer = 0;
+    score += SOFT_DROP_POINTS;
+    settle(false);
+    emit('move', { dx: 0, dy: 1 });
   }
 
   function hardDrop() {
-    let distance = 0;
-    while (move(0, 1)) distance += 1;
-    score += distance * 2;
-    lockPiece();
+    let rows = 0;
+    while (canFall()) {
+      piece.y += 1;
+      rows += 1;
+    }
+    score += HARD_DROP_POINTS * rows;
+    emit('drop', { rows });
+    lock();
   }
 
-  function rotate() {
-    if (current.type === "O") return;
-    const rotated = rotateShape(current.cells);
-    for (const kick of [0, -1, 1, -2, 2]) {
-      if (!collides(current, kick, 0, rotated)) {
-        current.cells = rotated;
-        current.x += kick;
+  function gravityStep() {
+    fallTimer = 0;
+    if (!canFall()) return;
+    piece.y += 1;
+    settle(false);
+  }
+
+  // Time is cut into slices that end at the next timer event (gravity step, lock delay, end of the
+  // clear animation), so the outcome never depends on how the caller splits dt into frames.
+  function update(dtMs) {
+    if (over || !Number.isFinite(dtMs) || dtMs <= 0) return;
+    let remaining = dtMs;
+    while (remaining > 0 && !over) {
+      if (clearRows.length > 0) {
+        const left = CLEAR_MS - clearTimer;
+        if (remaining < left) {
+          clearTimer += remaining;
+          return;
+        }
+        remaining -= left;
+        finishClear();
+        continue;
+      }
+      const untilFall = gravityMs(level) - fallTimer;
+      const untilLock = grounded ? LOCK_DELAY_MS - lockTimer : Infinity;
+      const untilEvent = Math.max(0, Math.min(untilFall, untilLock));
+      if (remaining < untilEvent) {
+        fallTimer += remaining;
+        if (grounded) lockTimer += remaining;
         return;
       }
+      remaining -= untilEvent;
+      fallTimer += untilEvent;
+      if (grounded) lockTimer += untilEvent;
+      if (untilLock <= untilFall) lock();
+      else gravityStep();
     }
   }
 
-  function getTickMs() {
-    return Math.max(100, 800 - (level - 1) * 60);
-  }
-
-  function renderPiece(ctx, piece, offsetX, offsetY, cellSize, color = INK) {
-    ctx.fillStyle = color;
-    for (const [x, y] of piece.cells) {
-      ctx.fillRect(
-        offsetX + (piece.x + x) * cellSize,
-        offsetY + (piece.y + y) * cellSize,
-        cellSize,
-        cellSize,
-      );
+  function input(key) {
+    if (over || !piece) return;
+    switch (String(key)) {
+      case '4':
+        shift(-1);
+        break;
+      case '6':
+        shift(1);
+        break;
+      case '2':
+      case '3':
+        turn(1);
+        break;
+      case '1':
+        turn(-1);
+        break;
+      case '8':
+        softDrop();
+        break;
+      case '5':
+        hardDrop();
+        break;
+      default:
     }
   }
 
-  function render(ctx) {
-    ctx.fillStyle = LCD;
-    ctx.fillRect(0, 0, 84, 48);
-
-    ctx.fillStyle = INK;
-    ctx.fillRect(FIELD_X - 1, FIELD_Y - 1, WIDTH * CELL + 2, HEIGHT * CELL + 2);
-    ctx.fillStyle = LCD;
-    ctx.fillRect(FIELD_X, FIELD_Y, WIDTH * CELL, HEIGHT * CELL);
-
-    for (let y = 0; y < HEIGHT; y += 1) {
-      for (let x = 0; x < WIDTH; x += 1) {
-        if (board[y][x] !== null) {
-          ctx.fillStyle = INK;
-          ctx.fillRect(FIELD_X + x * CELL, FIELD_Y + y * CELL, CELL, CELL);
-        }
-      }
-    }
-
-    if (!over) {
-      renderPiece(ctx, current, FIELD_X, FIELD_Y, CELL);
-    }
-
-    ctx.fillStyle = INK;
-    ctx.fillRect(25, 0, 1, 48);
-    drawText(ctx, "TETRIS", 29, 2);
-    drawText(ctx, "SCORE", 29, 10);
-    drawText(ctx, String(score).slice(-7), 29, 16);
-    drawText(ctx, "LVL", 29, 25);
-    drawText(ctx, String(level), 29, 31);
-    drawText(ctx, "NEXT", 29, 40);
-
-    const preview = makePiece(nextType);
-    const { width, height } = dimensions(preview.cells);
-    preview.x = Math.floor((4 - width) / 2);
-    preview.y = Math.floor((4 - height) / 2);
-    renderPiece(ctx, preview, 61, 38, 2);
-
-    if (paused || over) {
-      const message = over ? "OVER" : "PAUSE";
-      const boxWidth = message.length * 4 - 1;
-      const x = FIELD_X + Math.floor((WIDTH * CELL - boxWidth) / 2);
-      const y = FIELD_Y + 17;
-      ctx.fillStyle = LCD;
-      ctx.fillRect(x - 2, y - 2, boxWidth + 4, 9);
-      ctx.fillStyle = INK;
-      ctx.fillRect(x - 2, y - 2, boxWidth + 4, 1);
-      ctx.fillRect(x - 2, y + 7, boxWidth + 4, 1);
-      drawText(ctx, message, x, y);
-    }
-  }
-
-  function restart() {
-    board = Array.from({ length: HEIGHT }, () => Array(WIDTH).fill(null));
-    bag = [];
-    score = 0;
-    lines = 0;
-    level = 1;
-    over = false;
-    paused = false;
-    nextType = takeType();
-    spawnPiece();
-  }
-
-  restart();
-
-  return {
-    title: "Tetris",
-    instructions: "Left/right move, up rotates, down soft-drops, confirm hard-drops, pause toggles.",
-    getScore: () => score,
-    getState: () => ({
-      board: board.map((row) => [...row]),
-      current: { ...current, cells: copyShape(current.cells) },
-      nextType,
+  function view() {
+    const phase = Math.floor(clearTimer / CLEAR_PHASE_MS);
+    return {
+      board,
+      cells: piece ? cellsOf(piece.type, piece.rotation, piece.x, piece.y) : [],
+      next: queue[0],
       score,
       lines,
       level,
+      hiddenRows: clearRows.length > 0 && phase % 2 === 1 ? clearRows : [],
+    };
+  }
+
+  spawn();
+
+  return {
+    update,
+    input,
+    render: (lcd) => drawFrame(lcd, view()),
+    getScore: () => score,
+    isOver: () => over,
+    getState: () => ({
+      score,
       over,
-      paused,
+      level,
+      lines,
+      board: board.map((row) => [...row]),
+      piece: piece
+        ? {
+            type: piece.type,
+            rotation: piece.rotation,
+            x: piece.x,
+            y: piece.y,
+            cells: cellsOf(piece.type, piece.rotation, piece.x, piece.y),
+          }
+        : null,
+      next: queue[0],
+      clearing: clearRows.length > 0,
     }),
-    getStatus: () => ({
-      over,
-      message: over ? "Game over" : paused ? "Paused" : "Playing",
-    }),
-    getTickMs,
-    input(action) {
-      if (action === "pause") {
-        if (!over) paused = !paused;
-        return;
-      }
-      if (over || paused) {
-        if (over && action === "confirm") restart();
-        return;
-      }
-      if (action === "left") move(-1, 0);
-      else if (action === "right") move(1, 0);
-      else if (action === "up") rotate();
-      else if (action === "down") {
-        if (move(0, 1)) score += 1;
-        else lockPiece();
-      } else if (action === "confirm") hardDrop();
+    drainEvents() {
+      const drained = events;
+      events = [];
+      return drained;
     },
-    step() {
-      if (over || paused) return;
-      if (!move(0, 1)) lockPiece();
-    },
-    render,
-    restart,
+    describe: () => `Wynik ${score}. Linie ${lines}. Poziom ${level}.`,
   };
+}
+
+// ---- drawing ---------------------------------------------------------------------------------
+
+// Layout (84x48): the 22x42 field frame sits at the left margin, vertically centred; everything in
+// the panel is centred on one vertical axis, in three blocks (score, lines + level, next piece)
+// separated by equal gaps, the first aligned with the top and the last with the bottom of the frame.
+const CELL = 2;
+const FIELD_X = 4;
+const FIELD_Y = 4;
+const PANEL_AXIS = 54;
+const SMALL = { font: '3x5' };
+
+// Cells are solid 2x2 blocks: at this size any texture makes rows and holes hard to read.
+function drawCell(lcd, cx, cy) {
+  lcd.rect(FIELD_X + cx * CELL, FIELD_Y + cy * CELL, CELL, CELL);
+}
+
+// Numbers too wide for their slot are shortened with K / M / G (thousands, millions, billions).
+function fitNumber(lcd, value, maxWidth) {
+  const whole = Math.max(0, Math.floor(value));
+  const fits = (text) => lcd.measure(text, SMALL) <= maxWidth;
+  if (fits(String(whole))) return String(whole);
+  for (const [divisor, suffix] of [[1e3, 'K'], [1e6, 'M'], [1e9, 'G']]) {
+    const short = `${Math.floor(whole / divisor)}${suffix}`;
+    if (fits(short)) return short;
+  }
+  return '9'.repeat(Math.floor((maxWidth + 1) / 4));
+}
+
+function drawLabelled(lcd, label, value, centreX, y, maxWidth) {
+  lcd.text(label, centreX, y, { ...SMALL, align: 'center' });
+  lcd.text(fitNumber(lcd, value, maxWidth), centreX, y + 6, { ...SMALL, align: 'center' });
+}
+
+function drawPreview(lcd, type) {
+  const shape = SHAPES[type][0];
+  const left = Math.min(...shape.map(([x]) => x));
+  const top = Math.min(...shape.map(([, y]) => y));
+  const width = (Math.max(...shape.map(([x]) => x)) - left + 1) * CELL;
+  const height = (Math.max(...shape.map(([, y]) => y)) - top + 1) * CELL;
+  const boxX = PANEL_AXIS - 10;
+  const boxY = 33;
+  lcd.frame(boxX, boxY, 20, 12);
+  const x = boxX + 1 + Math.floor((18 - width) / 2);
+  const y = boxY + 1 + Math.floor((10 - height) / 2);
+  for (const [cx, cy] of shape) lcd.rect(x + (cx - left) * CELL, y + (cy - top) * CELL, CELL, CELL);
+}
+
+// Draws one whole frame from plain data (the game's render() feeds it its own state). Exported so
+// tests can render states that are impractical to reach by playing, such as an eight-digit score.
+export function drawFrame(lcd, { board, cells, next, score, lines, level, hiddenRows = [] }) {
+  lcd.clear();
+  lcd.frame(FIELD_X - 1, FIELD_Y - 1, COLS * CELL + 2, ROWS * CELL + 2);
+  for (let y = 0; y < ROWS; y += 1) {
+    if (hiddenRows.includes(y)) continue;
+    for (let x = 0; x < COLS; x += 1) {
+      if (board[y][x] !== 0) drawCell(lcd, x, y);
+    }
+  }
+  for (const cell of cells) {
+    if (cell.y >= 0) drawCell(lcd, cell.x, cell.y);
+  }
+
+  // The slot widths keep the three values clear of the field and of each other.
+  drawLabelled(lcd, 'WYNIK', score, PANEL_AXIS, 3, 46);
+  drawLabelled(lcd, 'LINIE', lines, PANEL_AXIS - 12, 18, 23);
+  drawLabelled(lcd, 'POZ.', level, PANEL_AXIS + 14, 18, 19);
+  drawPreview(lcd, next);
 }

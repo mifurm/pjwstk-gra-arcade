@@ -1,40 +1,97 @@
-name: Test and deploy arcade
+name: Test, deploy and live-test
 
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
+# A deployment must never be cancelled half way; newer pushes simply queue behind it.
 concurrency:
-  group: github-pages
-  cancel-in-progress: true
+  group: pages-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
-  build:
+  verify:
+    name: Unit tests, build, e2e on the built site
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
+      - run: npm ci
       - run: npm test
       - run: npm run build
-      - uses: actions/configure-pages@v5
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+        env:
+          E2E_SCREENSHOTS: test-results/build
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-screenshots-build
+          path: test-results/build
+          if-no-files-found: ignore
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
 
   deploy:
+    name: Deploy to GitHub Pages
+    if: github.event_name != 'pull_request'
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
-    needs: build
+    outputs:
+      page_url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  live:
+    name: Live tests against the deployed site
+    needs: deploy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Wait until the deployed site serves this commit
+        env:
+          PAGE_URL: ${{ needs.deploy.outputs.page_url }}
+        run: |
+          for attempt in $(seq 1 40); do
+            if curl -fsS "${PAGE_URL}version.json?cb=${GITHUB_RUN_ID}-${attempt}" | grep -q "$GITHUB_SHA"; then
+              echo "Deployed site is serving $GITHUB_SHA"
+              exit 0
+            fi
+            echo "Waiting for the deployment to propagate ($attempt/40)..."
+            sleep 5
+          done
+          echo "The deployed site never reported commit $GITHUB_SHA" >&2
+          exit 1
+      - run: npm run test:e2e
+        env:
+          BASE_URL: ${{ needs.deploy.outputs.page_url }}
+          EXPECT_COMMIT: ${{ github.sha }}
+          E2E_SCREENSHOTS: test-results/live
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-screenshots-live
+          path: test-results/live
+          if-no-files-found: ignore

@@ -1,0 +1,89 @@
+# Nokia 3310 Arcade — Wąż, Tetris, Wilk i Zając
+
+Three games on an 84 × 48 monochrome LCD inside a CSS/SVG replica of a **Nokia 3310** — playable with the keyboard,
+the mouse and touch. An unofficial, educational fan project: all code and pixel art are original, no original assets are used.
+
+**Live:** <https://mifurm.github.io/pjwstk-gra-arcade/> · **Rules and sources:** [scope.md](scope.md) ·
+**Quality review:** [docs/REVIEW.md](docs/REVIEW.md) · **Test report:** [docs/TEST-REPORT.md](docs/TEST-REPORT.md)
+
+![The phone with Wolf & Hare running](docs/img/phone-wolf-play.png)
+
+## The games
+
+| Game | Based on | What is faithful | What is our own |
+|------|----------|------------------|-----------------|
+| **Wąż** | Nokia **Snake II** | 9 levels, no walls and wrap-around without a maze, mazes, bonus after every 5 foods that is worth more the faster you eat it | scoring constants, bonus lifetime, layouts of mazes 2–5 |
+| **Tetris** | classic Tetris (not on the real 3310) | 10 × 20 board, 7-bag, SRS rotation with wall kicks, lock delay, guideline-style scoring and levels | the speed table, 2 × 2 px cells to fit 20 rows on 48 px |
+| **Wilk i Zając** | Elektronika **IM-02 "Nu, pogodi!"** (clone of Game & Watch *Egg*) | four chickens and four sloping chutes, wolf with a basket in four positions, 5 egg positions per chute, hare in the house window halves the penalty, penalties cleared at 200 and 500 points, Game A (3 chutes) / Game B (4 chutes), wrap after 999 | pixel art, exact tempo curve, hare timing |
+
+Everything with a number — and every place where the sources are silent — is written down in [scope.md](scope.md).
+
+## Controls
+
+The phone keys are the real thing: the **Navi** key selects / pauses, **C** goes back, the rocker scrolls, and the keypad is
+the game pad (`2 4 6 8` move, as in Snake II). On a computer:
+
+| Keyboard | Phone key | Menu | In a game |
+|----------|-----------|------|-----------|
+| `Enter` | Navi | open / select | pause · resume |
+| `Esc`, `Backspace` | C | back | pause (then leave) |
+| `↑ ↓ ← →`, `W A S D` | scroll / `2 8 4 6` | choose game and options | move |
+| `1 2 3` | keys 1–3 | open game 1–3 | Wilk i Zając: corners (`1 3 7 9`) |
+| `Space` | `5` | – | Tetris: hard drop |
+| `P` | – | – | pause |
+
+Holding a movement key (or pressing and holding an on-screen key) repeats it. The page shows the controls for the current
+screen next to the phone. After you press `Tab`, the phone keys behave like ordinary buttons (`Enter` / `Space` press the focused key),
+so the page stays usable with a keyboard or a screen reader. Records and options are stored in `localStorage`; sound can be switched off.
+
+## How it is built
+
+```
+index.html · styles.css          the phone: SVG body + HTML keys, all sized in 1/880 of the phone width
+src/main.js                      page glue: animation loop, canvas dot-matrix, keyboard/pointer/touch, audio, a11y hooks
+src/phone.js                     the "phone" state machine: menu → start screen → game → pause / game over, records
+src/lcd.js  src/font.js          84 × 48 1-bit framebuffer, 5×7 and 3×5 bitmap fonts (with Polish letters)
+src/games/{snake,tetris,wolf-hare}.js   one module per game, see docs/game-contract.md
+src/rng.js  src/audio.js  src/storage.js  src/keys.js
+tests/                           unit tests (node:test)      tests/e2e/   end-to-end tests (Playwright)
+scripts/                         build, static server, documentation screenshots
+```
+
+Design decisions worth knowing:
+
+- **A real 84 × 48 LCD.** Games draw into a 1-bit framebuffer (`createLcd`) — no canvas, no `fillText`. The page draws that frame as
+  a dot-matrix at an integer scale (cells with a 1 px gap) and with pixels about 20 % taller than wide, like the real display.
+  The result is crisp at any zoom or device-pixel ratio.
+- **A tiny game contract** ([docs/game-contract.md](docs/game-contract.md)): `meta` + `createGame(options, { seed })` with
+  `update(dt)`, `input(key)`, `render(lcd)`, `getState()` and `drainEvents()`. The shell owns menus, pause, records and sound; a game
+  only simulates and draws itself, so each game is testable without a browser.
+- **Deterministic.** All randomness comes from a seeded generator; `?seed=123` reproduces a game. `?timescale=4` speeds games up
+  (used by the end-to-end tests).
+- **Frame-rate independent.** Games advance with time accumulators; 16 ms and 100 ms frames give the same result.
+- **Accessible.** Every key is a real `<button>` with a Polish label, a live region announces menu and game events, the canvas has a
+  descriptive label, focus rings are visible, the game pauses when the tab is hidden.
+
+## Development
+
+```bash
+npm ci                                  # installs Playwright (dev only; the site itself has no dependencies)
+npm test                                # unit tests: LCD, fonts, RNG, shell, and the rules of every game
+npm run build                           # writes dist/ (index.html, styles.css, src/, version.json)
+npm run serve                           # serves dist/ at http://127.0.0.1:4173/
+npx playwright install chromium         # once
+npm run test:e2e                        # end-to-end tests against the freshly built dist/
+BASE_URL=https://mifurm.github.io/pjwstk-gra-arcade/ npm run test:e2e   # the same tests against the live site
+npm run screenshots                     # regenerates docs/img/*.png from the built site
+```
+
+### Continuous delivery
+
+`.github/workflows/deploy.yml` runs on every push to `main`: **unit tests → build → end-to-end tests on the built site → deploy to
+GitHub Pages → the same end-to-end tests against the deployed URL** (after waiting for `version.json` to report the new commit).
+Pull requests run the first three steps only.
+
+## Legal
+
+Nokia and 3310 are trademarks of their respective owners; this project is not affiliated with or endorsed by them. No Nokia, Elektronika
+or Nintendo code, graphics or sounds are used. Reference photos used while designing (Wikimedia Commons, CC BY-SA 4.0) are not part of
+the repository.

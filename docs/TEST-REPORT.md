@@ -1,0 +1,70 @@
+# Test report
+
+How to reproduce everything below:
+
+```bash
+npm ci && npx playwright install chromium
+npm test                                  # unit tests
+npm run build && npm run test:e2e         # end-to-end tests on the built site
+BASE_URL=https://mifurm.github.io/pjwstk-gra-arcade/ npm run test:e2e   # the same tests on the live site
+```
+
+## 1. Test layers and results
+
+| Layer | Tests | Result | What it proves |
+|-------|------:|:------:|----------------|
+| Unit — LCD, fonts, RNG (`tests/lcd.test.js`) | 8 | pass | every glyph the UI uses exists and is consistent, Polish diacritics differ from their base letters, text is 1-bit and exactly measured, strict mode rejects off-screen pixels and unknown glyphs, the RNG is deterministic |
+| Unit — phone shell, storage, audio, keys (`tests/phone.test.js`) | 15 | pass | menu / start / play / pause / over flows, option persistence, records (per score key, best-of-run, kept when a run is abandoned), sound mapping, screen-reader announcements, key mapping, failing `localStorage`, Web Audio absent or throwing |
+| Unit — Snake (`tests/snake.test.js`) | 29 | pass | wrap-around, bonus after 5 foods and its value, turn queue, mazes (connected, ≥ 70 % free, start corridor free), win and crash, determinism and frame-size independence, strict rendering of every state, 19 000-action seeded fuzz |
+| Unit — Tetris (`tests/tetris.test.js`) | 38 | pass | gravity table, lock delay and its 15 resets, SRS kicks, 7-bag, scoring, levels, 4 × 80 ms clear animation, game over, frame-size independence, strict rendering including 7-digit scores, 9 000-operation fuzz |
+| Unit — Wolf & Hare (`tests/wolf-hare.test.js`) | 33 | pass | 5-position eggs, catch / miss, 1 vs 0.5 penalty with the hare, resets at 200 / 500, game A inactive-chute table, 999 lap, tempo properties, fairness of spawning, frame-size independence, 12 000-operation fuzz |
+| **Unit total** | **123** | **pass** | 0.4 s |
+| End-to-end (Playwright / Chromium) on the built `dist/` | 15 | pass | see section 2 |
+
+The game authors also ran **mutation experiments** against their own tests (hand-made faults in the rules: 72 for Snake, 44 for
+Tetris, about 44 for Wolf & Hare). Every mutant was caught; the experiments exposed two real bugs (below).
+
+## 2. End-to-end scenarios (`tests/e2e/arcade.e2e.mjs`)
+
+1. All assets are served with the right content types, and a live run serves the commit under test (`version.json`).
+2. The page loads without console errors; the LCD canvas holds a whole number of 84 × 48 cells and **at most 3 colours** (no anti-aliasing).
+3. Keyboard drives the menu and start screen; chosen options survive a reload.
+4. On-screen keys work with mouse and with touch; holding a movement key repeats it (Tetris slides to the wall).
+5. Snake: starts moving by itself, turns, ignores a 180° turn, pauses, and the same seed gives the same first food.
+6. Snake: no maze → the edges wrap; maze 1 → the wall ends the game; Enter replays, Esc leaves.
+7. Snake: an in-page bot steers to the food at level 3 and scores `7 × level` per food while the snake grows by one.
+8. Tetris: move, rotate, soft drop (+1), hard drop (+2 per row), pause freezes gravity, stacking tops out, the record survives a reload.
+9. Wolf & Hare: wolf positions follow the keys `1 3 7 9 / 4 6 / 2 8`; a bot catches ≥ 8 eggs; idling ends the game after three misses; replay starts fresh.
+10. Wolf & Hare: game B uses all four chutes.
+11. The game pauses by itself when the tab is hidden.
+12. Accessibility: live-region announcements, 16 labelled keys of at least 36 × 34 px on a phone, visible focus ring, sound toggle remembered.
+13. Tab / Enter keep their normal meaning on a focused link (it opens in a new tab) while the keyboard still drives the phone afterwards.
+14. Responsive: phone, small phone, laptop, desktop (whole phone fits) and landscape phone / short window (usable size, no clipped LCD, every key ≥ 24 × 24 px).
+15. Fuzz: 1 500 random key events in each game with 4× speed produce no error.
+
+Run locally against `dist/`: **15 / 15 passed in about 14 s** (3 tests in parallel).
+
+## 3. Defects found and fixed in this cycle
+
+| # | Found by | Defect | Fix |
+|---|----------|--------|-----|
+| 1 | font unit test | the 3 × 5 font had no `*` and `#` | glyphs added |
+| 2 | Tetris unit tests | clearing two rows at once removed the wrong rows | corrected |
+| 3 | Wolf mutation experiment | the penalty could reach 3.5 | clamped at 3 |
+| 4 | first end-to-end run (my own assertions) | wrong expectation that the menu cursor resets; a one-character label rejected | tests corrected (the cursor staying on the last game is intended) |
+| 5 | visual review of the phone | pause and game-over pop-ups left clipped fragments of the game beside them | full-screen pop-ups with a key hint |
+| 6 | visual comparison on a bot-played stack | carved Tetris cells made rows and holes unreadable | solid 2 × 2 cells |
+| 7 | measurement at 1× display density | the LCD filled 60 % of the glass height | cell height uses the glass height up to 1.5 × the width |
+| 8 | Wolf & Hare author's question | after the 999 wrap the displayed score drops, so the record would be lost | the record is the best score of the run |
+| 9 | independent code review | Enter swallowed on a focused link | links / summaries / buttons keep Enter and Space when keyboard-focused |
+| 10 | independent code review | LCD clipped in windows shorter than ~600 px at 1× | cell size may drop to 1 px, the phone keeps ≥ 280 px width in short landscape windows (the page scrolls) |
+| 11 | independent code review | keys as small as 30 × 19 px on a phone held sideways | same rule; every key ≥ 24 × 24 px is now an end-to-end assertion |
+| 12 | independent code review | a blank LCD frame was painted on every resize | the last frame is redrawn after every resize; a device-pixel-ratio change is observed |
+| 13 | independent code review | `package-lock.json` pointed at a private package mirror | canonical `registry.npmjs.org` URLs (integrity hashes unchanged) |
+| 14 | independent code review | CI wait loop reused cache-buster values; live run did not check the commit | `cb=<run id>-<attempt>`, `EXPECT_COMMIT` asserted against `version.json`; deploy never cancelled mid-flight; write permissions only on the deploy job |
+| 15 | independent code review | documentation links to files that did not exist | files added |
+| 16 | independent code review | tempo curve loses the ≥ 5 % jump at hundreds from the 3rd lap | documented in `scope.md` (matters only after ≈ 2 000 points) |
+| 17 | independent code review (suspicions) | audio unlock only on `pointerdown`; a record lost when a run is left from the pause screen; a stale stored value could win after a failed write | unlock on release and click; the record is banked when leaving; memory wins after a failed write |
+
+The independent review found **no game-logic defect** in any of the three games (it compared the SRS kick tables line by line, checked
+frame-rate independence over 3 games × options × 4 seeds × 7 frame sizes with 0 differences, and fuzzed the shell with 300 runs of junk input).

@@ -1,129 +1,271 @@
-import { createGame as createSnake } from './games/snake.js';
-import { createGame as createTetris } from './games/tetris.js';
-import { createGame as createWolfHare } from './games/wolf-hare.js';
+import { createAudio } from './audio.js';
+import { GAMES } from './games/index.js';
+import { keyFromKeyboardEvent } from './keys.js';
+import { createLcd, HEIGHT, WIDTH } from './lcd.js';
+import { createPhone } from './phone.js';
+import { browserStorage, createStorage } from './storage.js';
 
-const games = {
-  snake: createSnake,
-  tetris: createTetris,
-  'wolf-hare': createWolfHare,
-};
+const PIXEL_ASPECT_LIMIT = 1.5; // the 3310's LCD pixels are taller than wide (about 1.2 on high-density screens)
+const COLORS = { gap: '#8dae77', off: '#9fba86', on: '#1b2a13' };
+const MAX_FRAME_MS = 100;
+const REPEAT_DELAY_MS = 240;
+const REPEAT_EVERY_MS = 75;
 
-const canvas = document.querySelector('#game-screen');
-const context = canvas.getContext('2d');
-const title = document.querySelector('#game-title');
-const score = document.querySelector('#score');
-const status = document.querySelector('#game-status');
-const pauseButton = document.querySelector('#pause-button');
-const gameButtons = [...document.querySelectorAll('[data-game]')];
-
-let activeId = 'snake';
-let game = games[activeId]();
-let paused = false;
-let elapsed = 0;
-
-function render() {
-  game.render(context);
-  const gameStatus = game.getStatus();
-  title.textContent = game.title.toLocaleUpperCase('pl-PL');
-  score.textContent = `WYNIK ${String(game.getScore()).padStart(3, '0')}`;
-  status.textContent = paused && !gameStatus.over ? 'Pauza' : gameStatus.message;
-  pauseButton.textContent = paused ? 'WZNÓW' : 'PAUZA';
+function pageSeed() {
+  const raw = new URLSearchParams(location.search).get('seed');
+  const parsed = raw === null ? Number.NaN : Number.parseInt(raw, 10);
+  if (Number.isFinite(parsed)) return parsed >>> 0;
+  const random = new Uint32Array(1);
+  crypto.getRandomValues(random);
+  return random[0];
 }
 
-function chooseGame(id) {
-  if (!games[id]) return;
-  activeId = id;
-  game = games[id]();
-  paused = false;
-  elapsed = 0;
-  for (const button of gameButtons) {
-    const selected = button.dataset.game === id;
-    button.classList.toggle('is-active', selected);
-    button.setAttribute('aria-pressed', String(selected));
-  }
-  render();
+// `?timescale=4` runs the games faster (1-8x); only meant for automated tests and demos.
+function pageTimeScale() {
+  const parsed = Number(new URLSearchParams(location.search).get('timescale'));
+  return Number.isFinite(parsed) && parsed >= 1 ? Math.min(parsed, 8) : 1;
 }
 
-function sendInput(action) {
-  if (!paused && !game.getStatus().over) {
-    game.input(action);
-    render();
+// Draws the 84x48 framebuffer as a dot-matrix: integer-sized cells with a 1 px gap, so the LCD stays
+// crisp at any zoom / device pixel ratio. `frame` is the live framebuffer, redrawn after every resize
+// (resizing a canvas clears it).
+function createLcdView(canvas, frame) {
+  const context = canvas.getContext('2d', { alpha: false });
+  const slot = canvas.parentElement;
+  const drawn = new Uint8Array(WIDTH * HEIGHT).fill(255);
+  let cellW = 4;
+  let cellH = 5;
+  let gapX = 1;
+  let gapY = 1;
+
+  function fit() {
+    const ratio = window.devicePixelRatio || 1;
+    const box = slot.getBoundingClientRect();
+    const usableWidth = box.width * 0.96 * ratio;
+    const usableHeight = box.height * 0.93 * ratio;
+    cellW = Math.max(1, Math.floor(usableWidth / WIDTH));
+    // Use the height the glass allows, up to 1.5x the width: about 1.2 (the real display's taller pixels) on
+    // high-density screens, and a larger, more legible picture on 1x screens.
+    cellH = Math.max(1, Math.min(Math.floor(usableHeight / HEIGHT), Math.round(cellW * PIXEL_ASPECT_LIMIT)));
+    gapX = cellW >= 3 ? 1 : 0;
+    gapY = cellH >= 3 ? 1 : 0;
+    canvas.width = cellW * WIDTH;
+    canvas.height = cellH * HEIGHT;
+    canvas.style.width = `${canvas.width / ratio}px`;
+    canvas.style.height = `${canvas.height / ratio}px`;
+    drawn.fill(255);
+    draw(frame);
   }
-}
 
-function togglePause() {
-  if (game.getStatus().over) return;
-  paused = !paused;
-  render();
-}
+  function draw(lcd) {
+    let changed = false;
+    for (let i = 0; i < lcd.data.length; i += 1) {
+      if (lcd.data[i] !== drawn[i]) {
+        changed = true;
+        break;
+      }
+    }
+    if (!changed) return;
+    drawn.set(lcd.data);
 
-function restart() {
-  game.restart();
-  paused = false;
-  elapsed = 0;
-  render();
-}
-
-for (const button of gameButtons) {
-  button.addEventListener('click', () => chooseGame(button.dataset.game));
-}
-
-document.querySelectorAll('[data-action]').forEach((button) => {
-  button.addEventListener('click', () => sendInput(button.dataset.action));
-});
-
-pauseButton.addEventListener('click', togglePause);
-document.querySelector('#restart-button').addEventListener('click', restart);
-document.querySelector('#pause-key').addEventListener('click', togglePause);
-document.querySelector('#restart-key').addEventListener('click', restart);
-
-const keyActions = {
-  ArrowUp: 'up',
-  w: 'up',
-  ArrowDown: 'down',
-  s: 'down',
-  ArrowLeft: 'left',
-  a: 'left',
-  ArrowRight: 'right',
-  d: 'right',
-};
-
-document.addEventListener('keydown', (event) => {
-  const action = keyActions[event.key] ?? keyActions[event.key.toLowerCase()];
-  if (action) {
-    event.preventDefault();
-    sendInput(action);
-    return;
-  }
-  if (event.key.toLowerCase() === 'p' || event.key === ' ') {
-    event.preventDefault();
-    togglePause();
-    return;
-  }
-  if (event.key === '*') {
-    event.preventDefault();
-    togglePause();
-    return;
-  }
-  if (event.key === '0') {
-    restart();
-    return;
-  }
-  if (event.key === '1') chooseGame('snake');
-  if (event.key === '2') chooseGame('tetris');
-  if (event.key === '3') chooseGame('wolf-hare');
-});
-
-setInterval(() => {
-  if (!paused && !game.getStatus().over) {
-    elapsed += 50;
-    while (elapsed >= game.getTickMs() && !game.getStatus().over) {
-      const tickMs = game.getTickMs();
-      game.step();
-      elapsed -= tickMs;
+    context.fillStyle = COLORS.gap;
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    for (const [value, color] of [[0, COLORS.off], [1, COLORS.on]]) {
+      context.fillStyle = color;
+      for (let y = 0; y < HEIGHT; y += 1) {
+        for (let x = 0; x < WIDTH; x += 1) {
+          if (lcd.data[y * WIDTH + x] === value) context.fillRect(x * cellW, y * cellH, cellW - gapX, cellH - gapY);
+        }
+      }
     }
   }
-  render();
-}, 50);
 
-render();
+  return { fit, draw };
+}
+
+const canvas = document.querySelector('#lcd');
+const helpList = document.querySelector('#help');
+const announcer = document.querySelector('#announcer');
+const soundButton = document.querySelector('#sound');
+
+const storage = createStorage(browserStorage());
+const audio = createAudio({ storage });
+const seed = pageSeed();
+const phone = createPhone({ games: GAMES, storage, seed });
+const lcd = createLcd();
+const view = createLcdView(canvas, lcd);
+
+let lastAnnouncement = -1;
+let lastLabel = '';
+let lastHelp = '';
+
+function syncInterface() {
+  for (const pattern of phone.drainSounds()) audio.play(pattern);
+
+  const announcement = phone.getAnnouncement();
+  if (announcement.id !== lastAnnouncement) {
+    lastAnnouncement = announcement.id;
+    announcer.textContent = announcement.text;
+  }
+
+  const label = phone.getLabel();
+  if (label !== lastLabel) {
+    lastLabel = label;
+    canvas.setAttribute('aria-label', label);
+  }
+
+  const help = phone.getHelp();
+  const signature = help.join('|');
+  if (signature !== lastHelp) {
+    lastHelp = signature;
+    helpList.replaceChildren(
+      ...help.map((line) => {
+        const [keys, ...description] = line.split('  ');
+        const item = document.createElement('li');
+        const badge = document.createElement('kbd');
+        badge.textContent = description.length ? keys : '·';
+        const text = document.createElement('span');
+        text.textContent = description.length ? description.join('  ') : keys;
+        item.append(badge, text);
+        return item;
+      }),
+    );
+  }
+}
+
+function press(key) {
+  phone.press(key);
+  syncInterface();
+}
+
+// ---- on-screen keys: press and hold repeats movement keys (touch and mouse) --------------------
+function bindKey(button) {
+  const key = button.dataset.key;
+  let delay = 0;
+  let repeat = 0;
+
+  const stop = () => {
+    clearTimeout(delay);
+    clearInterval(repeat);
+    button.classList.remove('is-down');
+  };
+
+  button.addEventListener('pointerdown', (event) => {
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    event.preventDefault(); // no focus ring, no text selection, no synthetic mouse events
+    stop();
+    try {
+      button.setPointerCapture(event.pointerId);
+    } catch {
+      // capture is only an optimisation
+    }
+    button.classList.add('is-down');
+    audio.unlock();
+    press(key);
+    if (phone.isRepeatable(key)) {
+      delay = setTimeout(() => {
+        repeat = setInterval(() => {
+          if (phone.isRepeatable(key)) press(key);
+        }, REPEAT_EVERY_MS);
+      }, REPEAT_DELAY_MS);
+    }
+  });
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture', 'pointerleave']) {
+    button.addEventListener(type, stop);
+  }
+  button.addEventListener('pointerup', (event) => {
+    audio.unlock(); // a touch only counts as a user gesture on release (Safari, Chrome)
+    if (event.pointerType === 'mouse') button.blur(); // keep keyboard shortcuts working after a click
+  });
+  // Keyboard / assistive-technology activation arrives as a click with detail 0; pointer clicks are
+  // already handled by pointerdown.
+  button.addEventListener('click', (event) => {
+    audio.unlock();
+    if (event.detail === 0) press(key);
+  });
+}
+
+document.querySelectorAll('[data-key]').forEach(bindKey);
+
+// ---- keyboard --------------------------------------------------------------------------------
+window.addEventListener('keydown', (event) => {
+  const target = event.target;
+  if (target instanceof HTMLElement && target.closest('input, textarea, select, [contenteditable]')) return;
+  const key = keyFromKeyboardEvent(event);
+  if (!key) return;
+  // A keyboard-focused button or link keeps its own Enter / Space behaviour (so the page stays usable
+  // with Tab), everything else drives the phone.
+  const interactive = target instanceof HTMLElement ? target.closest('a[href], button, summary') : null;
+  if (interactive?.matches(':focus-visible') && (event.key === 'Enter' || event.key === ' ')) return;
+  event.preventDefault();
+  if (event.repeat && !phone.isRepeatable(key)) return;
+  audio.unlock();
+  press(key);
+});
+
+// ---- sound toggle ----------------------------------------------------------------------------
+function showSoundState() {
+  soundButton.textContent = audio.enabled ? 'Dźwięk: wł.' : 'Dźwięk: wył.';
+  soundButton.setAttribute('aria-pressed', String(audio.enabled));
+}
+
+soundButton.addEventListener('click', (event) => {
+  const enabled = audio.toggle();
+  showSoundState();
+  if (enabled) {
+    audio.unlock();
+    audio.play([[1000, 30]]);
+  }
+  if (event.detail > 0) soundButton.blur();
+});
+showSoundState();
+
+// ---- loop ------------------------------------------------------------------------------------
+let previous = 0;
+const timeScale = pageTimeScale();
+
+function frame(now) {
+  const elapsed = previous ? Math.min(now - previous, MAX_FRAME_MS) : 0;
+  previous = now;
+  phone.update(elapsed * timeScale);
+  syncInterface();
+  phone.render(lcd);
+  view.draw(lcd);
+  requestAnimationFrame(frame);
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    phone.autoPause();
+    syncInterface();
+  }
+});
+window.addEventListener('pagehide', () => phone.autoPause());
+
+view.fit();
+new ResizeObserver(() => view.fit()).observe(canvas.parentElement);
+
+// Moving the window to a screen with another pixel density changes devicePixelRatio without any layout change.
+function watchPixelRatio() {
+  const query = matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
+  query.addEventListener(
+    'change',
+    () => {
+      view.fit();
+      watchPixelRatio();
+    },
+    { once: true },
+  );
+}
+watchPixelRatio();
+
+// Read-only hooks for the end-to-end tests and for debugging.
+window.__arcade = Object.freeze({
+  seed,
+  timeScale,
+  snapshot: () => phone.getSnapshot(),
+  lcd: () => lcd.toAscii(),
+});
+
+syncInterface();
+requestAnimationFrame(frame);

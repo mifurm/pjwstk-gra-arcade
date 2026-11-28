@@ -1,203 +1,430 @@
-const WIDTH = 84;
-const HEIGHT = 48;
-const CELL_SIZE = 6;
-const COLUMNS = WIDTH / CELL_SIZE;
-const ROWS = 6;
-const BOARD_TOP = 11;
-const INITIAL_SEED = 0x3310;
+import { createRng } from '../rng.js';
+
+const COLS = 28;
+const ROWS = 12;
+const CELL = 3;
+const FIELD_Y = 12;
+const START_HEAD = { x: 12, y: 6 };
+const START_LENGTH = 4;
+const TICK_MS = [240, 210, 185, 160, 140, 120, 105, 90, 75];
+const FOOD_POINTS = 7;
+const BONUS_EVERY = 5;
+const BONUS_STEPS = 28;
+const BONUS_WARNING_STEPS = 8;
+const QUEUE_SIZE = 2;
+const FOOD_BLINK_MS = 300;
+const BONUS_BLINK_MS = 200;
+const BONUS_WARNING_BLINK_MS = 100;
+
 const DIRECTIONS = {
   up: { x: 0, y: -1 },
   down: { x: 0, y: 1 },
   left: { x: -1, y: 0 },
   right: { x: 1, y: 0 },
 };
+const OPPOSITE = { up: 'down', down: 'up', left: 'right', right: 'left' };
+const KEY_DIRECTION = new Map([
+  ['2', 'up'],
+  ['8', 'down'],
+  ['4', 'left'],
+  ['6', 'right'],
+]);
 
-export function createGame() {
-  let snake;
-  let direction;
-  let queuedDirection;
-  let food;
-  let score;
-  let over;
-  let paused;
-  let message;
-  let randomState;
+// Mazes 1-5 as 28x12 ASCII art: '#' wall, '.' free. Maze 0 has no art: no walls, the edges wrap around.
+// Every maze keeps row 6, columns 9..20 free (the start corridor), at least 70% of the 26x10 interior free,
+// all free cells connected and no dead-end cells. Difficulty rises: box, two bars, bunker with two doors,
+// S-shaped walls with dead-end lanes, three chambers with 1-cell doors and C-shaped pockets.
+const MAZE_ART = [
+  null,
+  [
+    '############################',
+    '#..........................#',
+    '#..........................#',
+    '#..........................#',
+    '#..........................#',
+    '#..........................#',
+    '#..........................#',
+    '#..........................#',
+    '#..........................#',
+    '#..........................#',
+    '#..........................#',
+    '############################',
+  ],
+  [
+    '############################',
+    '#..........................#',
+    '#..........................#',
+    '#.......############.......#',
+    '#..........................#',
+    '#..........................#',
+    '#..........................#',
+    '#..........................#',
+    '#.......############.......#',
+    '#..........................#',
+    '#..........................#',
+    '############################',
+  ],
+  [
+    '############################',
+    '#..........................#',
+    '#..........................#',
+    '#......##############......#',
+    '#......#............#......#',
+    '#......#............#......#',
+    '#..........................#',
+    '#......#............#......#',
+    '#......##############......#',
+    '#..........................#',
+    '#..........................#',
+    '############################',
+  ],
+  [
+    '############################',
+    '#..........................#',
+    '#..........................#',
+    '######################.....#',
+    '#....................#.....#',
+    '#....................#.....#',
+    '#.....#....................#',
+    '#.....#....................#',
+    '#.....######################',
+    '#..........................#',
+    '#..........................#',
+    '############################',
+  ],
+  [
+    '############################',
+    '#.......#..........#.......#',
+    '#.......#..........#.......#',
+    '#..####.#.########.#.####..#',
+    '#..#..#.#.#......#.#.#..#..#',
+    '#..#....#..........#....#..#',
+    '#..#....................#..#',
+    '#..#..#.#.#......#.#.#..#..#',
+    '#..####.#.########.#.####..#',
+    '#.......#..........#.......#',
+    '#.......#..........#.......#',
+    '############################',
+  ],
+];
 
-  function random() {
-    randomState = (Math.imul(randomState, 1664525) + 1013904223) >>> 0;
-    return randomState;
-  }
+const WALLS = MAZE_ART.map((art) => {
+  if (art === null) return new Uint8Array(COLS * ROWS);
+  if (art.length !== ROWS || art.some((row) => row.length !== COLS)) throw new Error('Snake maze art must be 28x12');
+  return Uint8Array.from(art.join(''), (character) => (character === '#' ? 1 : 0));
+});
 
-  function placeFood() {
-    const occupied = new Set(snake.map(({ x, y }) => `${x},${y}`));
-    const available = [];
+// Food: a plus whose core blinks. Bonus: a bigger diamond ring (6x6 px = 2x2 cells) with a blinking core.
+const FOOD_SPRITES = [
+  ['.#.', '###', '.#.'],
+  ['.#.', '#.#', '.#.'],
+];
+const BONUS_SPRITES = [
+  ['..##..', '.#..#.', '#.##.#', '#.##.#', '.#..#.', '..##..'],
+  ['..##..', '.#..#.', '#....#', '#....#', '.#..#.', '..##..'],
+];
+const HEAD_SPRITE = ['###', '#o#', '###'];
+const DEAD_HEAD_SPRITE = ['#.#', '.#.', '#.#'];
 
+export const meta = {
+  id: 'snake',
+  title: 'Wąż',
+  options: [
+    { id: 'level', label: 'POZIOM', values: [1, 2, 3, 4, 5, 6, 7, 8, 9], default: 1 },
+    {
+      id: 'maze',
+      label: 'LABIRYNT',
+      values: [0, 1, 2, 3, 4, 5],
+      default: 0,
+      format: (value) => (value === 0 ? 'BRAK' : String(value)),
+    },
+  ],
+  scoreKey: () => 'snake',
+  repeatKeys: [],
+  controls: ['2 4 6 8  kierunek', 'Zjadaj, unikaj ścian i siebie', 'Po 5 zjedzonych: bonus na czas'],
+  sounds: {
+    eat: [[1400, 35]],
+    'bonus-spawn': [[1175, 45], [1568, 45], [1976, 70]],
+    'bonus-eat': [[1319, 45], [1568, 45], [2093, 45], [2637, 110]],
+    'bonus-expire': [[880, 70], [659, 70], [440, 120]],
+    crash: [[392, 90], [294, 90], [220, 90], [147, 280]],
+    win: [[1047, 70], [1319, 70], [1568, 70], [2093, 140], [0, 50], [1568, 70], [2093, 240]],
+  },
+};
+
+function optionValue(value, min, max, fallback) {
+  const number = Number(value);
+  return Number.isInteger(number) && number >= min && number <= max ? number : fallback;
+}
+
+export function createGame(options = {}, { seed = 1 } = {}) {
+  const chosen = options ?? {};
+  const level = optionValue(chosen.level, 1, 9, 1);
+  const maze = optionValue(chosen.maze, 0, 5, 0);
+  const walls = WALLS[maze];
+  const wrap = maze === 0;
+  const stepMs = TICK_MS[level - 1];
+  const rng = createRng(seed);
+
+  const events = [];
+  const occupied = new Uint8Array(COLS * ROWS);
+  const snake = [];
+  const queue = [];
+  let direction = 'right';
+  let food = null;
+  let bonus = null;
+  let score = 0;
+  let eaten = 0;
+  let over = false;
+  let won = false;
+  let accumulator = 0;
+  let clock = 0;
+
+  const cellIndex = (x, y) => y * COLS + x;
+  const onBonus = (x, y) => bonus !== null && x >= bonus.x && x <= bonus.x + 1 && y >= bonus.y && y <= bonus.y + 1;
+
+  function freeCells() {
+    const cells = [];
     for (let y = 0; y < ROWS; y += 1) {
-      for (let x = 0; x < COLUMNS; x += 1) {
-        if (!occupied.has(`${x},${y}`)) available.push({ x, y });
+      for (let x = 0; x < COLS; x += 1) {
+        const index = cellIndex(x, y);
+        if (!walls[index] && !occupied[index] && !onBonus(x, y)) cells.push(index);
       }
     }
+    return cells;
+  }
 
-    if (available.length === 0) {
+  // Returns false when there is no room left for food, i.e. the snake fills the whole maze.
+  // A bonus that sits on the very last free cells makes way for the food.
+  function placeFood() {
+    let cells = freeCells();
+    if (cells.length === 0 && bonus !== null) {
+      bonus = null;
+      cells = freeCells();
+    }
+    if (cells.length === 0) {
       food = null;
-      over = true;
-      message = 'You win! Press confirm to restart.';
-      return;
+      return false;
     }
-
-    food = available[random() % available.length];
+    const index = cells[rng.int(cells.length)];
+    food = { x: index % COLS, y: Math.floor(index / COLS) };
+    return true;
   }
 
-  function restart() {
-    snake = [
-      { x: 7, y: 3 },
-      { x: 6, y: 3 },
-      { x: 5, y: 3 },
-    ];
-    direction = DIRECTIONS.right;
-    queuedDirection = null;
-    score = 0;
-    over = false;
-    paused = false;
-    message = '';
-    randomState = INITIAL_SEED;
-    placeFood();
+  // A bonus due while another one is still active replaces it; with no free 2x2 spot nothing appears.
+  function spawnBonus() {
+    const free = (x, y) => {
+      const index = cellIndex(x, y);
+      return !walls[index] && !occupied[index] && !(food !== null && food.x === x && food.y === y);
+    };
+    const spots = [];
+    for (let y = 0; y < ROWS - 1; y += 1) {
+      for (let x = 0; x < COLS - 1; x += 1) {
+        if (free(x, y) && free(x + 1, y) && free(x, y + 1) && free(x + 1, y + 1)) spots.push({ x, y });
+      }
+    }
+    if (spots.length === 0) return;
+    const spot = spots[rng.int(spots.length)];
+    bonus = { x: spot.x, y: spot.y, remaining: BONUS_STEPS };
+    events.push({ type: 'bonus-spawn' });
   }
 
-  function input(action) {
-    if (action === 'confirm') {
-      if (over) restart();
-      else if (paused) paused = false;
-      return;
-    }
-
-    if (action === 'pause') {
-      if (!over) paused = !paused;
-      return;
-    }
-
-    const requested = DIRECTIONS[action];
-    if (!requested || over || paused) return;
-
-    const current = queuedDirection || direction;
-    if (requested.x === -current.x && requested.y === -current.y) return;
-    queuedDirection = requested;
+  function crash(cause) {
+    over = true;
+    events.push({ type: 'crash', cause });
   }
 
   function step() {
-    if (over || paused) return;
-
-    if (queuedDirection) {
-      direction = queuedDirection;
-      queuedDirection = null;
-    }
-
+    if (queue.length > 0) direction = queue.shift();
+    const delta = DIRECTIONS[direction];
     const head = snake[0];
-    const nextHead = { x: head.x + direction.x, y: head.y + direction.y };
-
-    if (
-      nextHead.x < 0 ||
-      nextHead.x >= COLUMNS ||
-      nextHead.y < 0 ||
-      nextHead.y >= ROWS
-    ) {
-      over = true;
-      message = 'Wall hit. Press confirm to restart.';
+    let x = head.x + delta.x;
+    let y = head.y + delta.y;
+    if (wrap) {
+      x = (x + COLS) % COLS;
+      y = (y + ROWS) % ROWS;
+    }
+    if (x < 0 || x >= COLS || y < 0 || y >= ROWS || walls[cellIndex(x, y)]) {
+      crash('wall');
       return;
     }
 
-    const eating = food !== null && nextHead.x === food.x && nextHead.y === food.y;
-    const bodyToCheck = eating ? snake : snake.slice(0, -1);
-    if (bodyToCheck.some(({ x, y }) => x === nextHead.x && y === nextHead.y)) {
-      over = true;
-      message = 'You hit yourself. Press confirm to restart.';
+    const cell = cellIndex(x, y);
+    const eating = food !== null && food.x === x && food.y === y;
+    const tail = snake[snake.length - 1];
+    const tailCell = cellIndex(tail.x, tail.y);
+    // The tail cell is vacated by this very step, so it may be entered unless the snake grows.
+    if (occupied[cell] && (eating || cell !== tailCell)) {
+      crash('self');
       return;
     }
 
-    snake = [nextHead, ...snake];
-    if (eating) {
-      score += 1;
-      placeFood();
-    } else {
+    if (!eating) {
       snake.pop();
+      occupied[tailCell] = 0;
+    }
+    snake.unshift({ x, y });
+    occupied[cell] = 1;
+
+    if (bonus !== null) {
+      if (onBonus(x, y)) {
+        const points = level * (10 + 3 * bonus.remaining);
+        score += points;
+        bonus = null;
+        events.push({ type: 'bonus-eat', points });
+      } else {
+        bonus.remaining -= 1;
+        if (bonus.remaining === 0) {
+          bonus = null;
+          events.push({ type: 'bonus-expire' });
+        }
+      }
+    }
+
+    if (eating) {
+      const points = FOOD_POINTS * level;
+      eaten += 1;
+      score += points;
+      events.push({ type: 'eat', points });
+      if (!placeFood()) {
+        won = true;
+        over = true;
+        events.push({ type: 'win' });
+        return;
+      }
+      if (eaten % BONUS_EVERY === 0) spawnBonus();
     }
   }
 
-  function render(ctx) {
-    ctx.fillStyle = '#fff';
-    ctx.fillRect(0, 0, WIDTH, HEIGHT);
-
-    ctx.fillStyle = '#000';
-    ctx.font = '6px monospace';
-    ctx.textBaseline = 'alphabetic';
-    ctx.fillText(`SCORE ${score}`, 2, 7);
-    if (paused) ctx.fillText('PAUSE', 61, 7);
-
-    ctx.fillRect(0, 9, WIDTH, 1);
-    ctx.fillRect(0, 10, WIDTH, 1);
-    ctx.fillRect(0, 46, WIDTH, 1);
-    ctx.fillRect(0, 10, 1, 37);
-    ctx.fillRect(WIDTH - 1, 10, 1, 37);
-
-    if (food) {
-      const foodX = food.x * CELL_SIZE + 1;
-      const foodY = BOARD_TOP + food.y * CELL_SIZE + 1;
-      ctx.fillRect(foodX, foodY, 4, 4);
-      ctx.fillStyle = '#fff';
-      ctx.fillRect(foodX + 1, foodY + 1, 2, 2);
-      ctx.fillStyle = '#000';
-      ctx.fillRect(foodX + 2, foodY + 2, 1, 1);
-    }
-
-    snake.forEach(({ x, y }) => {
-      ctx.fillRect(x * CELL_SIZE + 1, BOARD_TOP + y * CELL_SIZE + 1, 4, 4);
-    });
-
-    if (over) {
-      ctx.fillStyle = '#000';
-      ctx.fillRect(11, 19, 62, 20);
-      ctx.fillStyle = '#fff';
-      ctx.fillRect(12, 20, 60, 18);
-      ctx.fillStyle = '#000';
-      ctx.fillText(message.startsWith('You win') ? 'YOU WIN!' : 'GAME OVER', 23, 28);
-      ctx.fillText('CONFIRM TO RESTART', 17, 35);
+  function update(dtMs) {
+    if (over || !Number.isFinite(dtMs) || dtMs <= 0) return;
+    clock += dtMs;
+    accumulator += dtMs;
+    while (accumulator >= stepMs && !over) {
+      accumulator -= stepMs;
+      step();
     }
   }
 
-  function getStatus() {
-    return {
-      over,
-      message: paused ? 'Paused' : message,
-      paused,
-    };
+  function input(key) {
+    const wanted = KEY_DIRECTION.get(String(key));
+    if (over || wanted === undefined) return;
+    const last = queue.length > 0 ? queue[queue.length - 1] : direction;
+    if (wanted === last || wanted === OPPOSITE[last] || queue.length >= QUEUE_SIZE) return;
+    queue.push(wanted);
+  }
+
+  // Food or bonus within two cells straight ahead of the head: the head opens its mouth.
+  function mouthOpen() {
+    const delta = DIRECTIONS[queue.length > 0 ? queue[0] : direction];
+    for (let distance = 1; distance <= 2; distance += 1) {
+      let x = snake[0].x + delta.x * distance;
+      let y = snake[0].y + delta.y * distance;
+      if (wrap) {
+        x = (x + COLS) % COLS;
+        y = (y + ROWS) % ROWS;
+      }
+      if (x < 0 || x >= COLS || y < 0 || y >= ROWS || walls[cellIndex(x, y)]) return false;
+      if ((food !== null && food.x === x && food.y === y) || onBonus(x, y)) return true;
+    }
+    return false;
+  }
+
+  const blink = (period) => Math.floor(clock / period) % 2;
+
+  function drawHud(lcd) {
+    lcd.text(String(score), 1, 2);
+    lcd.text(`L${level}`, 83, 2, { align: 'right' });
+    lcd.rect(0, 11, 84, 1);
+    if (bonus !== null) {
+      lcd.frame(35, 2, 32, 7);
+      lcd.rect(37, 4, bonus.remaining, 3);
+    }
+  }
+
+  function drawWalls(lcd) {
+    for (let y = 0; y < ROWS; y += 1) {
+      for (let x = 0; x < COLS; x += 1) {
+        if (walls[cellIndex(x, y)]) lcd.rect(x * CELL, FIELD_Y + y * CELL, CELL, CELL);
+      }
+    }
+  }
+
+  // Every cell holds a 2x2 segment in its bottom-right corner; the free column/row on its left/top is lit
+  // when the neighbouring cell along the body lies that way, which turns the segments into one 2 px line.
+  // (The gap above row 0 keeps a snake on the top edge from merging with the HUD separator.)
+  function drawSnake(lcd) {
+    for (let i = snake.length - 1; i > 0; i -= 1) {
+      lcd.rect(snake[i].x * CELL + 1, FIELD_Y + snake[i].y * CELL + 1, 2, 2);
+    }
+    for (let i = 0; i < snake.length - 1; i += 1) {
+      const a = snake[i];
+      const b = snake[i + 1];
+      if (a.y === b.y) {
+        const right = (a.x + 1) % COLS === b.x ? b : a;
+        lcd.rect(right.x * CELL, FIELD_Y + right.y * CELL + 1, 1, 2);
+      } else {
+        const lower = (a.y + 1) % ROWS === b.y ? b : a;
+        lcd.rect(lower.x * CELL + 1, FIELD_Y + lower.y * CELL, 2, 1);
+      }
+    }
+    const x = snake[0].x * CELL;
+    const y = FIELD_Y + snake[0].y * CELL;
+    if (over && !won) {
+      lcd.rect(x, y, CELL, CELL, 0);
+      lcd.sprite(DEAD_HEAD_SPRITE, x, y);
+      return;
+    }
+    lcd.sprite(HEAD_SPRITE, x, y);
+    if (!over && mouthOpen()) {
+      const delta = DIRECTIONS[queue.length > 0 ? queue[0] : direction];
+      lcd.set(x + 1 + delta.x, y + 1 + delta.y, 0);
+    }
+  }
+
+  function render(lcd) {
+    lcd.clear();
+    drawHud(lcd);
+    drawWalls(lcd);
+    if (food !== null) lcd.sprite(FOOD_SPRITES[blink(FOOD_BLINK_MS)], food.x * CELL, FIELD_Y + food.y * CELL);
+    if (bonus !== null) {
+      const fading = bonus.remaining <= BONUS_WARNING_STEPS && blink(BONUS_WARNING_BLINK_MS) === 1;
+      if (!fading) lcd.sprite(BONUS_SPRITES[blink(BONUS_BLINK_MS)], bonus.x * CELL, FIELD_Y + bonus.y * CELL);
+    }
+    drawSnake(lcd);
   }
 
   function getState() {
     return {
-      snake: snake.map(({ x, y }) => ({ x, y })),
-      direction: { x: direction.x, y: direction.y },
-      queuedDirection: queuedDirection
-        ? { x: queuedDirection.x, y: queuedDirection.y }
-        : null,
-      food: food ? { x: food.x, y: food.y } : null,
       score,
       over,
-      paused,
+      won,
+      level,
+      maze,
+      cols: COLS,
+      rows: ROWS,
+      snake: snake.map(({ x, y }) => ({ x, y })),
+      direction,
+      food: food === null ? null : { x: food.x, y: food.y },
+      bonus: bonus === null ? null : { x: bonus.x, y: bonus.y, remaining: bonus.remaining },
+      eaten,
     };
   }
 
-  restart();
+  for (let i = 0; i < START_LENGTH; i += 1) {
+    snake.push({ x: START_HEAD.x - i, y: START_HEAD.y });
+    occupied[cellIndex(START_HEAD.x - i, START_HEAD.y)] = 1;
+  }
+  placeFood();
 
   return {
-    title: 'Wąż',
-    instructions: 'Arrows/WASD to move. Eat food and avoid walls and yourself. Pause with pause; confirm to restart after a game over.',
-    getScore: () => score,
-    getStatus,
-    getState,
-    getTickMs: () => Math.max(70, 180 - score * 5),
+    update,
     input,
-    step,
     render,
-    restart,
+    getScore: () => score,
+    isOver: () => over,
+    getState,
+    drainEvents: () => events.splice(0, events.length),
+    describe: () => `Wynik ${score}. Poziom ${level}.`,
   };
 }
