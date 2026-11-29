@@ -75,6 +75,14 @@ export function press(game, ...keys) {
   for (const key of keys) game.input(key);
 }
 
+export function moveCursor(game, index) {
+  const { cursor, cols, rows } = game.getState();
+  const right = (index % cols - cursor.x + cols) % cols;
+  const down = (Math.floor(index / cols) - cursor.y + rows) % rows;
+  for (let i = 0; i < right; i += 1) game.input('6');
+  for (let i = 0; i < down; i += 1) game.input('8');
+}
+
 // Draws `str` with the given font into a fresh strict LCD and returns the lit pixels as ASCII
 // (cropped to the used rows) - handy for eyeballing glyphs in test failures.
 export function textArt(str, font = '5x7', y = 2) {

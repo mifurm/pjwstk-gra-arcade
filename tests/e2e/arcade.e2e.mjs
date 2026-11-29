@@ -7,12 +7,14 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { chromium, firefox, webkit } from 'playwright';
+import { GAMES } from '../../src/games/index.js';
 import { startServer } from '../../scripts/serve.mjs';
 
 const LIVE_URL = process.env.BASE_URL;
 const SHOTS = process.env.E2E_SCREENSHOTS;
 const ENGINE_NAME = process.env.E2E_BROWSER ?? 'chromium'; // chromium | firefox | webkit
 const ROOT = resolve(import.meta.dirname, '../..');
+const MENU_GAMES = GAMES.map((entry, i) => [String((i + 1) % 10), entry.meta.id]);
 
 let browser;
 let localServer = null;
@@ -92,7 +94,7 @@ const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 describe('Nokia 3310 arcade (end to end)', { concurrency: 3 }, () => {
   test('all assets are served with the right types, and a live run serves the expected commit', async () => {
     const context = await browser.newContext();
-    const files = ['', 'styles.css', 'src/main.js', 'src/phone.js', 'src/lcd.js', 'src/font.js', 'src/rng.js', 'src/audio.js', 'src/storage.js', 'src/keys.js', 'src/games/index.js', 'src/games/snake.js', 'src/games/tetris.js', 'src/games/wolf-hare.js'];
+    const files = ['', 'styles.css', 'src/main.js', 'src/phone.js', 'src/lcd.js', 'src/font.js', 'src/rng.js', 'src/audio.js', 'src/storage.js', 'src/keys.js', 'src/games/index.js', ...GAMES.map((entry) => `src/games/${entry.meta.id}.js`)];
     for (const file of files) {
       const response = await context.request.get(`${baseUrl}${file}?cb=${Date.now()}`);
       assert.equal(response.status(), 200, `${file || 'index'} -> ${response.status()}`);
@@ -155,6 +157,28 @@ describe('Nokia 3310 arcade (end to end)', { concurrency: 3 }, () => {
     await page.waitForFunction(() => window.__arcade !== undefined);
     await press(page, '3');
     assert.equal((await snap(page)).options.mode, 'B', 'the chosen mode survives a reload');
+    assert.deepEqual(problems, []);
+    await close();
+  });
+
+  test('the catalogue lists all ten games and every keyboard shortcut reaches the matching game', async () => {
+    const { page, problems, close } = await open();
+    await page.locator('.catalog summary').click();
+    assert.equal(await page.locator('#games li').count(), 10);
+    assert.deepEqual(await page.locator('#games li span').allTextContents(), GAMES.map((entry) => entry.meta.title));
+    assert.deepEqual(await page.locator('#games kbd').allTextContents(), MENU_GAMES.map(([digit]) => digit));
+    await page.locator('.catalog summary').evaluate((node) => node.blur());
+    for (const [digit, game] of MENU_GAMES) {
+      await press(page, digit);
+      assert.equal((await snap(page)).gameId, game);
+      assert.equal((await snap(page)).screen, 'start');
+      await press(page, 'Escape');
+    }
+    assert.equal((await snap(page)).menuIndex, 9);
+    await press(page, 'ArrowDown');
+    assert.equal((await snap(page)).menuIndex, 0);
+    await press(page, 'ArrowUp', 'Enter');
+    assert.equal((await snap(page)).gameId, 'sokoban', 'scrolling also reaches game 10');
     assert.deepEqual(problems, []);
     await close();
   });
@@ -287,24 +311,45 @@ describe('Nokia 3310 arcade (end to end)', { concurrency: 3 }, () => {
     await close();
   });
 
-  test('6310 touch keys open, play, pause and leave every game', async () => {
-    for (const [digit, game] of [['1', 'snake'], ['2', 'tetris'], ['3', 'wolf-hare']]) {
-      const { page, problems, close } = await open({ touch: true, viewport: { width: 390, height: 844 }, dpr: 3 });
-      await page.locator('#phone-model').selectOption('6310');
-      await page.locator(`[data-key="${digit}"]`).tap();
-      assert.equal((await snap(page)).gameId, game);
-      await page.locator('[data-key="select"]').tap();
-      await until(page, (s) => s.screen === 'play');
-      await page.locator('[data-key="2"]').tap();
-      if (game === 'snake') await until(page, (s) => s.state.direction === 'up');
-      await page.locator('[data-key="select"]').tap();
-      assert.equal((await snap(page)).screen, 'pause');
-      await page.locator('[data-key="back"]').tap();
-      assert.equal((await snap(page)).screen, 'start');
-      await page.locator('[data-key="back"]').tap();
-      assert.equal((await snap(page)).screen, 'menu');
-      assert.deepEqual(problems, [], game);
-      await close();
+  test('both phone skins: touch keys play, pause, resume and leave all ten games', async () => {
+    const actions = {
+      snake: { keys: ['2'], changed: (s) => s.state.direction === 'up' },
+      tetris: { keys: ['4'], changed: (s, before) => s.state.piece.x < before.state.piece.x },
+      'wolf-hare': { keys: ['9'], changed: (s) => s.state.wolf === 3 },
+      'space-impact': { keys: ['6', '5'], changed: (s) => s.state.player.x > 4 && s.state.bullets.length > 0 },
+      breakout: { keys: ['6', '5'], changed: (s) => s.state.paddle.x > 34 && s.state.launched },
+      pong: { keys: ['2', '5'], changed: (s) => s.state.player.y < 23 && s.state.serving === 0 },
+      racing: { keys: ['4'], changed: (s) => s.state.lane === 0 },
+      pairs: { keys: ['5'], changed: (s) => s.state.faceUp.length === 1 },
+      minesweeper: { keys: ['*'], changed: (s) => s.state.flags === 1 },
+      sokoban: { keys: ['6'], changed: (s) => s.state.moves === 1 },
+    };
+    for (const skin of ['3310', '6310']) {
+      for (const [digit, game] of MENU_GAMES) {
+        const { page, problems, close } = await open({ touch: true, viewport: { width: 390, height: 844 }, dpr: 3, skin });
+        await page.locator(`[data-key="${digit}"]`).tap();
+        assert.equal((await snap(page)).gameId, game);
+        await page.locator('[data-key="select"]').tap();
+        await until(page, (s) => s.screen === 'play');
+        const before = await snap(page);
+        for (const key of actions[game].keys) await page.locator(`[data-key="${key}"]`).tap();
+        await until(page, actions[game].changed, before);
+        await shot(page, `13-${skin}-${game}`);
+        await page.locator('[data-key="select"]').tap();
+        assert.equal((await snap(page)).screen, 'pause');
+        const paused = await snap(page);
+        await sleep(100);
+        assert.deepEqual(await snap(page), paused, `${skin} ${game}: paused state is frozen`);
+        await page.locator('[data-key="select"]').tap();
+        await until(page, (s) => s.screen === 'play');
+        await page.locator('[data-key="select"]').tap();
+        await page.locator('[data-key="back"]').tap();
+        assert.equal((await snap(page)).screen, 'start');
+        await page.locator('[data-key="back"]').tap();
+        assert.equal((await snap(page)).screen, 'menu');
+        assert.deepEqual(problems, [], `${skin} ${game}`);
+        await close();
+      }
     }
   });
 
@@ -731,8 +776,8 @@ describe('Nokia 3310 arcade (end to end)', { concurrency: 3 }, () => {
 
   test('random input in every game never causes an error (fuzz)', async () => {
     const keys = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', 'Escape', 'p', ' ', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '#', 'a', 'd', 'w', 's', 'Backspace'];
-    for (const [game, seed] of [['1', 101], ['2', 102], ['3', 103]]) {
-      const { page, problems, close } = await open({ seed, timescale: 4 });
+    for (const [i, [game]] of MENU_GAMES.entries()) {
+      const { page, problems, close } = await open({ seed: 101 + i, timescale: 4 });
       await press(page, game, 'Enter');
       await page.evaluate(async ({ pool, count }) => {
         let state = 12345;

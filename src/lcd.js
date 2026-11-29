@@ -3,6 +3,18 @@ import { FONTS } from './font.js';
 export const WIDTH = 84;
 export const HEIGHT = 48;
 
+// Numbers too wide for a small-font slot use K / M / G (thousands, millions, billions).
+export function fitNumber(lcd, value, maxWidth) {
+  const whole = Math.max(0, Math.floor(value));
+  const fits = (text) => lcd.measure(text, { font: '3x5' }) <= maxWidth;
+  if (fits(String(whole))) return String(whole);
+  for (const [divisor, suffix] of [[1e3, 'K'], [1e6, 'M'], [1e9, 'G']]) {
+    const short = `${Math.floor(whole / divisor)}${suffix}`;
+    if (fits(short)) return short;
+  }
+  return '9'.repeat(Math.floor((maxWidth + 1) / 4));
+}
+
 // 84x48 1-bit framebuffer: the "LCD" every game draws into. The shell turns it into pixels on the
 // page. With `strict: true` (used by tests) any drawing outside the screen or with a missing glyph
 // throws instead of being silently clipped, which catches layout bugs early.

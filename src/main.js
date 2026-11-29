@@ -85,6 +85,7 @@ function createLcdView(canvas, frame) {
 
 const canvas = document.querySelector('#lcd');
 const helpList = document.querySelector('#help');
+const gameList = document.querySelector('#games');
 const announcer = document.querySelector('#announcer');
 const soundButton = document.querySelector('#sound');
 
@@ -132,6 +133,18 @@ let lastAnnouncement = -1;
 let lastLabel = '';
 let lastHelp = '';
 
+function keyedItem(keys, description) {
+  const item = document.createElement('li');
+  const badge = document.createElement('kbd');
+  badge.textContent = keys;
+  const text = document.createElement('span');
+  text.textContent = description;
+  item.append(badge, text);
+  return item;
+}
+
+gameList.replaceChildren(...GAMES.map((entry, i) => keyedItem(String((i + 1) % 10), entry.meta.title)));
+
 function syncInterface() {
   for (const pattern of phone.drainSounds()) audio.play(pattern);
 
@@ -154,13 +167,7 @@ function syncInterface() {
     helpList.replaceChildren(
       ...help.map((line) => {
         const [keys, ...description] = line.split('  ');
-        const item = document.createElement('li');
-        const badge = document.createElement('kbd');
-        badge.textContent = description.length ? keys : '·';
-        const text = document.createElement('span');
-        text.textContent = description.length ? description.join('  ') : keys;
-        item.append(badge, text);
-        return item;
+        return keyedItem(description.length ? keys : '·', description.length ? description.join('  ') : keys);
       }),
     );
   }

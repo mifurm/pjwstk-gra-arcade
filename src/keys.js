@@ -1,6 +1,6 @@
 // Maps a keyboard event to a phone key understood by createPhone().press(), or null.
 // Digits, '*' and '#' are the keypad; arrows / WASD are direction intents; Enter is the Navi key,
-// Escape / Backspace is C, Space is the keypad centre key '5' (Tetris hard drop), P pauses.
+// Escape / Backspace is C, Space is the keypad centre key '5' (game action), P pauses.
 export function keyFromKeyboardEvent(event) {
   if (event.ctrlKey || event.metaKey || event.altKey) return null;
 

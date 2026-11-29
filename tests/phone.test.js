@@ -102,6 +102,29 @@ test('menu: scrolling wraps, digit keys are shortcuts, Navi opens the start scre
   assert.equal(screenOf(phone), 'menu');
 });
 
+test('ten-game menu: 0 opens game 10, scrolling wraps and long numbered titles fit the LCD', () => {
+  const games = Array.from({ length: 10 }, (_, i) => stubGame(`game-${i}`, 'ABCDEFGHIJKL'));
+  const phone = createPhone({ games, storage: createStorage() });
+  const lcd = createLcd({ strict: true });
+  phone.press('up');
+  assert.equal(phone.getSnapshot().menuIndex, 9);
+  phone.render(lcd);
+  phone.press('down');
+  assert.equal(phone.getSnapshot().menuIndex, 0);
+  assert.ok(phone.getHelp().includes('0  dziesiąta gra'));
+  for (let i = 0; i < games.length; i += 1) {
+    phone.press(String((i + 1) % 10));
+    assert.equal(phone.getSnapshot().gameId, games[i].meta.id);
+    phone.render(lcd);
+    phone.press('back');
+    phone.render(lcd);
+    assert.equal(phone.getSnapshot().menuIndex, i);
+  }
+  const small = setup().phone;
+  small.press('0');
+  assert.equal(screenOf(small), 'menu', '0 remains inactive without a tenth game');
+});
+
 test('start screen: rows scroll, options change with arrows and 4/6, wrap around, and are remembered', () => {
   const storage = createStorage();
   const { phone } = setup({ storage });

@@ -1,3 +1,4 @@
+import { fitNumber } from '../lcd.js';
 import { createRng } from '../rng.js';
 
 export const meta = {
@@ -399,18 +400,6 @@ const SMALL = { font: '3x5' };
 // Cells are solid 2x2 blocks: at this size any texture makes rows and holes hard to read.
 function drawCell(lcd, cx, cy) {
   lcd.rect(FIELD_X + cx * CELL, FIELD_Y + cy * CELL, CELL, CELL);
-}
-
-// Numbers too wide for their slot are shortened with K / M / G (thousands, millions, billions).
-function fitNumber(lcd, value, maxWidth) {
-  const whole = Math.max(0, Math.floor(value));
-  const fits = (text) => lcd.measure(text, SMALL) <= maxWidth;
-  if (fits(String(whole))) return String(whole);
-  for (const [divisor, suffix] of [[1e3, 'K'], [1e6, 'M'], [1e9, 'G']]) {
-    const short = `${Math.floor(whole / divisor)}${suffix}`;
-    if (fits(short)) return short;
-  }
-  return '9'.repeat(Math.floor((maxWidth + 1) / 4));
 }
 
 function drawLabelled(lcd, label, value, centreX, y, maxWidth) {

@@ -1,6 +1,6 @@
-# Nokia 3310 Arcade — Wąż, Tetris, Wilk i Zając
+# Nokia 3310 / 6310 Arcade — 10 retro games
 
-Three games on an 84 × 48 monochrome LCD inside a CSS/SVG phone inspired by a **Nokia 3310 or Nokia 6310** — playable with the keyboard,
+Ten games on an 84 × 48 monochrome LCD inside a CSS/SVG phone inspired by a **Nokia 3310 or Nokia 6310** — playable with the keyboard,
 the mouse and touch. An unofficial, educational fan project: all code and pixel art are original, no original assets are used.
 
 **Live:** <https://mifurm.github.io/pjwstk-gra-arcade/> · **Rules and sources:** [scope.md](scope.md) ·
@@ -13,13 +13,24 @@ the mouse and touch. An unofficial, educational fan project: all code and pixel 
 
 ## The games
 
-| Game | Based on | What is faithful | What is our own |
-|------|----------|------------------|-----------------|
-| **Wąż** | Nokia **Snake II** | 9 levels, no walls and wrap-around without a maze, mazes, bonus after every 5 foods that is worth more the faster you eat it | scoring constants, bonus lifetime, layouts of mazes 2–5 |
-| **Tetris** | classic Tetris (not on the real 3310) | 10 × 20 board, 7-bag, SRS rotation with wall kicks, lock delay, guideline-style scoring and levels | the speed table, 2 × 2 px cells to fit 20 rows on 48 px |
-| **Wilk i Zając** | Elektronika **IM-02 "Nu, pogodi!"** (clone of Game & Watch *Egg*) | four chickens and four sloping chutes, wolf with a basket in four positions, 5 egg positions per chute, hare in the house window halves the penalty, penalties cleared at 200 and 500 points, Game A (3 chutes) / Game B (4 chutes), wrap after 999 | pixel art, exact tempo curve, hare timing |
+Our ten favourites were chosen for legible monochrome play, simple keypad controls and a mix of action and puzzles.
+This is a curated arcade, **not** a claim that all ten shipped on either real handset. Every game is available on **both** skins.
+
+| Menu key | Game | Based on | What is faithful | What is our own |
+|----------|------|----------|------------------|-----------------|
+| `1` | **Wąż (Snake)** | Nokia **Snake II** | 9 levels, no walls and wrap-around without a maze, mazes, bonus after every 5 foods that is worth more the faster you eat it | scoring constants, bonus lifetime, layouts of mazes 2–5 |
+| `2` | **Tetris** | classic Tetris (not on the real 3310) | 10 × 20 board, 7-bag, SRS rotation with wall kicks, lock delay, guideline-style scoring and levels | the speed table, 2 × 2 px cells to fit 20 rows on 48 px |
+| `3` | **Wilk i Zając (Wolf & Hare)** | Elektronika **IM-02 "Nu, pogodi!"** (clone of Game & Watch *Egg*) | four chickens and four sloping chutes, wolf with a basket in four positions, 5 egg positions per chute, hare in the house window halves the penalty, penalties cleared at 200 and 500 points, Game A (3 chutes) / Game B (4 chutes), wrap after 999 | pixel art, exact tempo curve, hare timing |
+| `4` | **Space Impact** | horizontal phone shoot-'em-ups | steer a ship and shoot approaching enemies | survival rules, three lives, enemy waves, difficulty and sprites |
+| `5` | **Breakout** | brick-breaking arcade games | paddle, bouncing ball and destructible bricks | three 24-brick boards, three lives, launch control and tempo |
+| `6` | **Pong** | paddle tennis | paddle rebounds and first-to-five points against a computer | three difficulty levels, AI timing and rally scoring |
+| `7` | **Wyścigi (Racing)** | keypad lane racers | change lanes and avoid traffic | three lanes, increasing speed and distance scoring |
+| `8` | **Pary (Pairs)** | phone memory games such as Pairs II | uncover two symbols and remember matching pairs | 6- or 8-pair boards, reveal timing and scoring |
+| `9` | **Saper (Minesweeper)** | classic minesweeper | adjacent-mine counts, flags, empty-area flood fill and chording | 8 × 5 board, safe opening area and three mine counts |
+| `0` | **Sokoban** | box-pushing puzzles | push (never pull) boxes onto goals, with undo | five original levels, 64-move undo and scoring |
 
 Everything with a number — and every place where the sources are silent — is written down in [scope.md](scope.md).
+Scroll through all ten games on the LCD, or open **Lista 10 gier** beside the phone to see the full lineup and its shortcuts.
 
 ## Controls
 
@@ -38,12 +49,14 @@ the game pad (`2 4 6 8` move, as in Snake II). On a computer:
 | `Enter` | Navi | open / select | pause · resume |
 | `Esc`, `Backspace` | C | back | pause (then leave) |
 | `↑ ↓ ← →`, `W A S D` | scroll / `2 8 4 6` | choose game and options | move |
-| `1 2 3` | keys 1–3 | open game 1–3 | Wilk i Zając: corners (`1 3 7 9`) |
-| `Space` | `5` | – | Tetris: hard drop |
+| `1`–`9`, `0` | digit keys | open game 1–9; `0` opens game 10 | game-specific; Wilk i Zając uses corners (`1 3 7 9`) |
+| `Space` | `5` | open game 5 | action: drop, fire, launch, serve or reveal |
+| `*` | `*` | – | Saper: flag · Sokoban: undo |
 | `P` | – | – | pause |
 
 Holding a movement key (or pressing and holding an on-screen key) repeats it. The page shows the controls for the current
-screen next to the phone. After you press `Tab`, the phone keys behave like ordinary buttons (`Enter` / `Space` press the focused key),
+screen next to the phone. Digit keys are menu shortcuts; `2/8` scroll option rows only on the start screen.
+After you press `Tab`, the phone keys behave like ordinary buttons (`Enter` / `Space` press the focused key),
 so the page stays usable with a keyboard or a screen reader. Records and options are stored in `localStorage`; sound can be switched off.
 
 ## How it is built
@@ -54,7 +67,7 @@ index.html · styles.css          the phone: vector artwork + one HTML button pe
 src/main.js                      page glue: animation loop, canvas dot-matrix, keyboard/pointer/touch, audio, a11y hooks
 src/phone.js                     the "phone" state machine: menu → start screen → game → pause / game over, records
 src/lcd.js  src/font.js          84 × 48 1-bit framebuffer, 5×7 and 3×5 bitmap fonts (with Polish letters)
-src/games/{snake,tetris,wolf-hare}.js   one module per game, see docs/game-contract.md
+src/games/*.js                   one module per game + shared registry, see docs/game-contract.md
 src/rng.js  src/audio.js  src/storage.js  src/keys.js
 tests/                           unit tests (node:test)      tests/e2e/   end-to-end tests (Playwright)
 scripts/                         build, static server, documentation screenshots

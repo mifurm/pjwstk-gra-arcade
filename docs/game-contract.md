@@ -2,6 +2,8 @@
 
 Every game lives in `src/games/<id>.js` and is driven by the phone shell (`src/phone.js`). The shell owns menus,
 pause, game-over screens, records, sound and timing; a game only simulates and draws itself.
+`src/games/index.js` registers the same ten games for both handset skins. Its order defines menu shortcuts
+`1`–`9`, then `0` for game 10. The LCD menu scrolls three rows at a time and fits long numbered labels to the small font.
 
 ```js
 import { createRng } from '../rng.js';
@@ -51,6 +53,7 @@ The shell stops calling `update()` while paused.
 4. Keep the display **legible**: nothing smaller than 2×2 px for gameplay objects unless the original needs it, no text on
    top of gameplay, no clutter. Compare ASCII dumps (`lcd.toAscii()`) before declaring a layout done.
 5. Games never read each other and never import the shell.
+6. Use the shared `fitNumber(lcd, value, maxWidth)` from `src/lcd.js` for bounded small-font score slots.
 
 ## `getState()` shapes (the page's e2e bots and the tests rely on these names)
 
@@ -65,6 +68,30 @@ clearing: boolean }`
 hare: boolean, lap, inactiveChute: 0..3 | null, eggs: [{chute: 0..3, pos: 0..4}, …],
 broken: [{chute: 0..3, ttl}, …] }`
 
+**Space Impact** — `{ score, over, difficulty: 1..3, level, lives: 0..3, kills, player: {x, y},
+enemies: [{x, y}, …], bullets: [{x, y}, …], explosions: [{x, y, ttl /* steps */}, …],
+cooldown /* ms */, shield /* ms */ }`
+
+**Breakout** — `{ score, over, won, level: 1..3, lives: 0..3, launched,
+paddle: {x, width: 16}, ball: {x, y, dx, dy}, bricks: [{x, y}, …] }`
+
+**Pong** — `{ score, over, won, level: 1..3, playerScore: 0..5, opponentScore: 0..5, hits,
+player: {y}, opponent: {y}, ball: {x, y, dx, dy}, serving /* ms */ }`
+
+**Racing** — `{ score, over, difficulty: 1..3, level, lane: 0..2, distance, passed, traffic: [{lane, y}, …] }`
+
+**Pairs** — `{ score, over, won, pairs: 6|8, cols: 4, rows: 3|4, matchedPairs, attempts,
+cursor: {x, y}, deck: number[] /* symbol ids 0..pairs-1 */, matched: boolean[],
+faceUp: number[] /* card indices, at most two */, hideIn /* ms */ }`
+
+**Minesweeper** — `{ score, over, won, started, mines: 5|8|10, flags, revealed /* safe cells */,
+cols: 8, rows: 5, cursor: {x, y}, board: [{mine, adjacent: 0..8, revealed, flagged}, …] }`
+The board is row-major. Mines are placed on the first reveal, not when the game is created.
+
+**Sokoban** — `{ score, over, won, level: 1..5, moves, pushes, placed, clearIn /* ms */,
+cols: 10, rows: 7, player: {x, y}, boxes: [{x, y}, …], goals: [{x, y}, …],
+walls: boolean[] /* row-major */, canUndo }`
+
 ## Events
 
 Events are plain objects with a `type`; extra fields are optional. Every event type that should make a sound must have a
@@ -73,10 +100,18 @@ pattern in `meta.sounds`.
 - Snake: `eat`, `bonus-spawn`, `bonus-eat`, `bonus-expire`, `crash`, `win`
 - Tetris: `move`, `rotate`, `lock`, `drop`, `clear` (`lines`), `level`, `over`
 - Wolf & Hare: `tick`, `catch`, `miss` (`half`), `hare-in`, `hare-out`, `penalty-reset`, `lap`, `over`
+- Space Impact: `move`, `fire`, `hit`, `miss`, `level` (`level`), `over`
+- Breakout: `move`, `launch`, `bounce`, `brick`, `miss`, `level` (`level`), `win`, `over`
+- Pong: `move`, `serve`, `hit` (`side`), `point` (`side`), `win`, `over`
+- Racing: `move`, `pass`, `level` (`level`), `crash`
+- Pairs: `move`, `flip`, `match`, `miss`, `hide`, `win`
+- Minesweeper: `move`, `reveal`, `flag`, `win`, `over`
+- Sokoban: `move`, `push`, `undo`, `clear`, `level` (`level`), `win`
 
 ## Tests (`tests/<id>.test.js`, `node:test` + `node:assert/strict`)
 
 Use `tests/helpers.js` (`renderFrame`, `run`, `press`) and `createLcd({ strict: true })`. Required for every game:
+Shared registry, timing, snapshot and strict-render fuzz checks also live in `tests/games.test.js`.
 
 - **Rules as in `scope.md`** — each rule with concrete numbers there has a test (scripted scenarios with a fixed seed).
 - **Determinism** — same seed + same inputs ⇒ same state; frame-size independence (16 ms vs 100 ms frames).

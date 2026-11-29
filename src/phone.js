@@ -152,8 +152,9 @@ export function createPhone({ games, storage, seed = 1 }) {
       sayMenu();
     } else if (key === 'select') {
       openStart(menuIndex);
-    } else if (/^[1-9]$/.test(key) && Number(key) <= games.length) {
-      openStart(Number(key) - 1);
+    } else if (/^[0-9]$/.test(key)) {
+      const index = key === '0' ? 9 : Number(key) - 1;
+      if (index < games.length) openStart(index);
     }
   }
 
@@ -262,7 +263,8 @@ export function createPhone({ games, storage, seed = 1 }) {
   function drawRow(lcd, y, selected, label, extra) {
     const ink = selected ? 0 : 1;
     if (selected) lcd.rect(0, y, 84, 9);
-    lcd.text(label, 2, y + 1, { value: ink });
+    if (extra) lcd.text(label, 2, y + 1, { value: ink });
+    else drawFitted(lcd, label, 2, y + 1, 80, 'left', ink);
     if (extra) {
       const rightEdge = 79;
       const width = lcd.measure(extra.text);
@@ -354,7 +356,12 @@ export function createPhone({ games, storage, seed = 1 }) {
   function getHelp() {
     switch (screen) {
       case 'menu':
-        return ['↑ ↓  wybór gry', 'Enter  otwórz', '1 2 3  skrót'];
+        return [
+          '↑ ↓  wybór gry',
+          'Enter  otwórz',
+          `${games.length <= 3 ? games.map((_, i) => i + 1).join(' ') : `1-${Math.min(9, games.length)}`}  skrót`,
+          ...(games.length >= 10 ? ['0  dziesiąta gra'] : []),
+        ];
       case 'start':
         return ['↑ ↓  wiersz', '← →  zmiana opcji', 'Enter  start / zmień', 'Esc  wstecz'];
       case 'play':

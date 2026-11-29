@@ -1,8 +1,10 @@
-# Gry w stylu Nokia 3310 — opis zakresu (wersja 2)
+# Gry w stylu Nokia 3310 / 6310 — opis zakresu
 
-Lista gier (z zamówienia): **Wąż**, **Tetris**, **Wilk i Zając**.
+Lista 10 gier na obu telefonach: **Wąż**, **Tetris**, **Wilk i Zając**, **Space Impact**, **Breakout**, **Pong**,
+**Wyścigi**, **Pary**, **Saper**, **Sokoban**. To wybór gier dobrze pasujących do małego LCD i klawiatury numerycznej,
+nie lista gier fabrycznych ani historyczny ranking.
 
-Wersja 2 powstała po audycie wersji 1 (patrz `docs/REVIEW.md`). Wersja 1 opisywała gry zbyt ogólnie i w dwóch miejscach
+Pierwsze trzy gry zachowują zasady wersji 2, która powstała po audycie wersji 1 (patrz `docs/REVIEW.md`). Wersja 1 opisywała gry zbyt ogólnie i w dwóch miejscach
 niezgodnie z oryginałem (ściany w Wężu, układ planszy w „Wilku i Zającu”). Poniżej każda gra ma trzy części:
 **oryginał** (fakty ze źródeł), **zasady implementacji** (konkretne liczby, na które powołują się testy) oraz
 **założenia i odstępstwa** (to, czego źródła nie podają albo co świadomie zmieniono).
@@ -26,9 +28,10 @@ niezgodnie z oryginałem (ściany w Wężu, układ planszy w „Wilku i Zającu�
   | Navi (Enter)     | wybierz                               | pauza / wznów                         |
   | C (Esc, Backspace)| wstecz                               | pauza; w pauzie: wyjście do ekranu startowego |
   | ∧ ∨ (↑ ↓)        | przewijanie                           | jak 2 / 8                             |
-  | 2 4 6 8 (strzałki, WASD) | 2/8 przewijanie, 4/6 zmiana opcji | kierunki (góra, lewo, prawo, dół) |
-  | 1 3 7 9          | 1–3: skrót do gry nr 1–3 w menu       | zależnie od gry (Wilk: rogi)          |
-  | 5 (spacja)       | —                                     | zależnie od gry (Tetris: twardy zrzut)|
+  | strzałki, WASD   | góra/dół: przewijanie; lewo/prawo: opcje | kierunki (2, 8, 4, 6)                |
+  | 0–9              | menu: skróty 1–9, 0 = gra 10; start: 2/8 przewijanie, 4/6 opcje | zależnie od gry (Wilk: rogi 1/3/7/9) |
+  | 5 (spacja)       | menu: gra 5                           | akcja (zrzut, strzał, start, odkrycie)|
+  | *                | —                                     | Saper: flaga; Sokoban: cofnij ruch    |
 
 - **Rekordy** są zapamiętywane w `localStorage` (osobno dla gry, a w Wilku i Zającu — osobno dla trybu A i B).
 - **Dźwięk:** krótkie sygnały „piezo” (Web Audio, fala prostokątna), z przełącznikiem wł./wył. (domyślnie włączony,
@@ -143,7 +146,93 @@ niezgodnie z oryginałem (ściany w Wężu, układ planszy w „Wilku i Zającu�
 
 ---
 
-## 4. Źródła (wyłącznie do wglądu, nic nie jest kopiowane)
+## 4. Space Impact
+
+Własna adaptacja poziomej strzelanki w stylu gier telefonicznych, nie odtworzenie oryginalnych poziomów czy zasobów.
+
+- Statek **7 × 5 px** porusza się klawiszami `2/4/6/8` po **2 px**; jego pozycja jest ograniczona do x = 1…75, y = 10…42.
+- `5` strzela pociskiem **2 × 2 px**; przerwa między strzałami **200 ms**, najwyżej **5 pocisków** na ekranie.
+  Przytrzymanie klawisza jest obsługiwane przez telefon.
+- Krok symulacji **40 ms**: pocisk przesuwa się o 3 px w prawo, wróg **6 × 5 px** o 1 px w lewo.
+- Pierwszy wróg po **15 krokach**; potem co `max(9, 30 - 5 × (trudność - 1) - 2 × (poziom - 1))` kroków.
+  Poziom rośnie co **10 zestrzeleń**. Trudność startowa: **1–3**.
+- **3 życia**. Zderzenie lub przepuszczenie wroga zabiera życie; po trafieniu ochrona przez **1 000 ms**.
+- Zestrzelenie: **10 punktów**, wybuch widoczny przez **320 ms**. Utrata wszystkich żyć kończy grę.
+
+## 5. Breakout
+
+Własna adaptacja klasycznego zbijania cegieł.
+
+- **3 plansze**, każda ma **24 cegły** (8 kolumn × 3 wiersze). Można wybrać planszę początkową **1–3**.
+- Paletka **16 × 3 px** u dołu; `4/6` przesuwają ją o **3 px**. `5` lub `2` wypuszcza piłkę.
+- Piłka **2 × 2 px** przesuwa się o 1 px w obu osiach co **40 / 30 / 20 ms** na kolejnych planszach.
+  Odbija się od boków, sufitu, cegieł i paletki; miejsce trafienia w paletkę wybiera stronę odbicia.
+- Cegła: **10 × numer planszy** punktów. Usunięcie wszystkich cegieł otwiera następną planszę z piłką gotową do startu.
+- **3 życia**. Piłka wypadająca dołem wraca na paletkę; cegły i wynik pozostają.
+  Gra kończy się po utracie żyć albo wyczyszczeniu planszy 3.
+
+## 6. Pong
+
+Własna adaptacja tenisa z paletkami przeciwko komputerowi.
+
+- Mecz do **5 punktów**. `2/8` przesuwają lewą paletkę o **3 px**, w zakresie y = 9…37.
+  Obie paletki mają **2 × 10 px**, piłka **2 × 2 px**.
+- Trudność **1–3**: krok piłki **40 / 30 / 20 ms**; komputer przesuwa się o 1 px co **4 / 3 / 2 kroki**,
+  tylko gdy piłka leci w jego stronę.
+- Po wyjściu piłki poza boczną krawędź przeciwnik zdobywa punkt. Po punkcie serwis po **15 krokach**;
+  `5` pomija oczekiwanie. Pierwszy serwis jest skierowany do gracza.
+- Rekord: **100 punktów za zdobyty punkt meczu + 1 za własne odbicie**. Mecz kończy się wygraną lub przegraną.
+
+## 7. Wyścigi
+
+Własny zręcznościowy wyścig z ruchem ulicznym.
+
+- **3 pasy**, `4/6` zmieniają pas o jeden; nie można wyjechać poza drogę. Samochody mają **7 × 9 px**.
+- Jedno zderzenie kończy grę. Startowy pas gracza: środkowy.
+- Pierwsze auto po **12 krokach**, kolejne co **18 kroków**, na losowym pasie; auta przesuwają się o 1 px na krok.
+- Trudność **1–3**: krok początkowo **80 / 60 / 40 ms**, krótszy o **5 ms** co **300 px** dystansu, minimum **25 ms**.
+- **1 punkt za px dystansu + 25 za minięte auto**. Auta opuszczające dolną krawędź są rysowane częściowo, bez wyjścia poza LCD.
+
+## 8. Pary
+
+Własna gra pamięciowa w stylu Pairs II.
+
+- Wybór **6 par** (4 × 3 karty) lub **8 par** (4 × 4); każdy z symboli występuje dokładnie dwa razy, talia jest tasowana z ziarnem.
+- `2/4/6/8` wybierają kartę z zawijaniem na brzegach, `5` odkrywa. Nie można ponownie odkryć tej samej karty ani dopasowanej pary.
+- Niedopasowane karty są widoczne przez **800 ms**; w tym czasie można przesuwać kursor, ale nie odkryć trzeciej karty.
+- Dopasowana para pozostaje widoczna. Każde odkrycie drugiej karty to jedna próba.
+- **100 punktów za parę**, po znalezieniu wszystkich: bonus `10 × max(0, 18 - próby)` i koniec gry.
+  Rekordy są osobne dla 6 i 8 par.
+
+## 9. Saper
+
+Własna adaptacja klasycznego Sapera.
+
+- Plansza **8 × 5 pól**; wybór **5 / 8 / 10 min**, osobne rekordy dla każdej liczby min.
+- `2/4/6/8` przesuwają kursor z zawijaniem, `5` odkrywa pole, `*` przełącza flagę na nieodkrytym polu.
+  Flaga blokuje odkrycie; nie ma limitu liczby flag (licznik pozostałych min może być ujemny).
+- Miny są losowane dopiero przy pierwszym odkryciu. Wybrane pole i wszyscy jego sąsiedzi (**obszar do 3 × 3**) są bezpieczni.
+- Liczba na odkrytym polu oznacza miny w ośmiu sąsiadach; puste pola automatycznie odkrywają połączony obszar i jego obrzeże,
+  z pominięciem flag.
+- `5` na odkrytym polu otwiera nieoznaczonych sąsiadów, gdy liczba flag odpowiada liczbie na polu (chording).
+  Błędne flagi mogą wtedy spowodować wybuch.
+- **5 punktów za bezpieczne pole + 100 za wygraną**. Odkrycie miny kończy grę przegraną; odkrycie wszystkich bezpiecznych pól — wygraną.
+
+## 10. Sokoban
+
+Pięć własnych, ręcznie zaprojektowanych łamigłówek, nie kopie poziomów z oryginalnej gry.
+
+- Plansze **10 × 7 pól**; opcja startu na etapie **1–5**. Brak losowości.
+- `2/4/6/8` przesuwają postać o pole lub pchają jedną skrzynię. Nie można ciągnąć skrzyni, pchać dwóch naraz ani wejść w ścianę.
+- Licznik ruchów rośnie tylko po udanym ruchu. `*` cofa do **64 ruchów**, łącznie z pozycjami skrzyń i licznikami ruchów/pchnięć.
+- Ustawienie wszystkich skrzyń na celach daje **100 + max(0, 50 - ruchy)** punktów.
+  Rozwiązana plansza pozostaje przez **600 ms**; w tym czasie ruchy są blokowane, a następnie otwiera się kolejny etap.
+- Historia cofania i liczniki etapu są zerowane przy zmianie planszy, wynik pozostaje. Rozwiązanie etapu 5 kończy grę wygraną.
+  Zablokowaną skrzynię można cofnąć, a nową grę uruchomić przez standardową pauzę i ekran startowy telefonu.
+
+---
+
+## 11. Źródła (wyłącznie do wglądu, nic nie jest kopiowane)
 
 - StrategyWiki, „Snake II” (poziomy, labirynty, zawijanie krawędzi, bonus po 5 obiektach).
 - game-im02.ru, „Игра Электроника «Ну, Погоди!» (ИМ-02)” oraz lyceum2museum.ru („Игры”) — zasady Nu, pogodi!
