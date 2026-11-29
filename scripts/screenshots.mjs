@@ -35,7 +35,7 @@ const press = async (page, ...keys) => {
 };
 const until = (page, predicate, timeout = 30000) =>
   page.waitForFunction((source) => new Function('snapshot', `return (${source})(snapshot)`)(window.__arcade.snapshot()), predicate.toString(), { timeout, polling: 25 });
-const lcd = (page, name) => page.locator('#lcd-glass').screenshot({ path: join(out, `${name}.png`) });
+const lcd = (page, name) => page.locator('#lcd').screenshot({ path: join(out, `${name}.png`) });
 const phone = (page, name) => page.locator('#phone').screenshot({ path: join(out, `${name}.png`) });
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 

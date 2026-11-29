@@ -36,14 +36,17 @@ body {
   padding: 12px;
 }
 
-/* ---- the phone: every measurement is in 1/880 of its width (--u), taken from a photo of the real 3310 ---- */
+/* ---- the phone ----
+   The 3310 skin is measured in pixels of a photo of the real phone (1283 x 3037): --q is one such pixel. The 6310 skin
+   is measured in 1/880 of the phone's width (--u). Both skins share the buttons, the LCD slot and the page layout. */
 .phone {
   --u: calc(100cqw / 880);
+  --q: calc(100cqw / 1283);
   position: relative;
   flex: none;
-  width: min(calc(100vw - 24px), calc((100vh - 24px) * 0.44), 440px);
-  width: min(calc(100vw - 24px), calc((100dvh - 24px) * 0.44), 440px);
-  aspect-ratio: 880 / 2000;
+  width: min(calc(100vw - 24px), calc((100vh - 24px) * 0.4225), 440px);
+  width: min(calc(100vw - 24px), calc((100dvh - 24px) * 0.4225), 440px);
+  aspect-ratio: 1283 / 3037;
   container-type: inline-size;
   filter: drop-shadow(0 30px 38px rgb(0 0 0 / 55%)) drop-shadow(0 4px 6px rgb(0 0 0 / 45%));
   -webkit-user-select: none;
@@ -68,28 +71,12 @@ body {
   display: block;
 }
 
+/* The slot of the LCD canvas: every skin gives it a position and a size, and draws the window around it. */
 .lcd-glass {
   position: absolute;
-  top: calc(534 * var(--u));
-  left: calc(146 * var(--u));
   display: grid;
-  width: calc(588 * var(--u));
-  height: calc(410 * var(--u));
   place-items: center;
   overflow: hidden;
-  border-radius: calc(14 * var(--u));
-  background: radial-gradient(120% 100% at 50% 40%, #a8c38e, #92b27b 70%, #86a671);
-  box-shadow:
-    inset 0 0 calc(24 * var(--u)) rgb(24 44 12 / 55%),
-    inset 0 calc(5 * var(--u)) calc(10 * var(--u)) rgb(0 0 0 / 35%);
-}
-
-.lcd-glass::after {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(118deg, rgb(255 255 255 / 20%) 0 20%, transparent 38%);
-  content: '';
-  pointer-events: none;
 }
 
 #lcd {
@@ -97,164 +84,121 @@ body {
   image-rendering: pixelated;
 }
 
-/* ---- keys ---- */
+/* ---- keys (shared by both skins) ---- */
+.keypad,
+.rocker {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
 .key {
   position: absolute;
   padding: 0;
   margin: 0;
   border: 0;
   background: none;
-  color: #1c3a2c;
   cursor: pointer;
   font: inherit;
   -webkit-tap-highlight-color: transparent;
 }
 
 .key:focus-visible {
-  outline: calc(7 * var(--u)) solid #7cc4ff;
-  outline-offset: calc(5 * var(--u));
   z-index: 3;
 }
 
-.key.is-down {
-  translate: 0 calc(5 * var(--u));
-  filter: brightness(0.9);
+.digit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
-.navi {
-  top: calc(1044 * var(--u));
-  left: calc(282 * var(--u));
-  width: calc(316 * var(--u));
-  height: calc(108 * var(--u));
-  border-radius: 48% 48% 42% 42% / 62% 62% 46% 46%;
-  background: linear-gradient(#e9eaf0 0%, #c8c9d4 55%, #a9abbb 100%);
-  box-shadow:
-    0 calc(5 * var(--u)) 0 #1b1f33,
-    0 calc(8 * var(--u)) calc(9 * var(--u)) rgb(0 0 0 / 45%),
-    inset 0 calc(3 * var(--u)) calc(4 * var(--u)) rgb(255 255 255 / 85%);
-}
-
-.navi i {
-  position: absolute;
-  top: calc(44 * var(--u));
-  left: calc(88 * var(--u));
-  width: calc(140 * var(--u));
-  height: calc(13 * var(--u));
-  border-radius: 999px;
-  background: #2b8fe3;
-  box-shadow: 0 0 calc(8 * var(--u)) rgb(43 143 227 / 70%);
-}
-
-.key-c {
-  top: calc(1098 * var(--u));
-  left: calc(146 * var(--u));
-  width: calc(156 * var(--u));
-  height: calc(124 * var(--u));
-  border-radius: 28% / 34%;
-  background: linear-gradient(#dfe0e8 0%, #bcbdca 60%, #a2a4b4 100%);
-  box-shadow:
-    0 calc(5 * var(--u)) 0 #1b1f33,
-    0 calc(8 * var(--u)) calc(9 * var(--u)) rgb(0 0 0 / 45%),
-    inset 0 calc(3 * var(--u)) calc(4 * var(--u)) rgb(255 255 255 / 80%);
-  rotate: -16deg;
-}
-
-.key-c span {
-  font: 800 calc(62 * var(--u)) / 1 Arial, Helvetica, sans-serif;
-  color: #2a2f48;
-}
-
-.rocker {
-  position: absolute;
-  top: calc(1096 * var(--u));
-  left: calc(506 * var(--u));
-  width: calc(236 * var(--u));
-  height: calc(190 * var(--u));
-  border-radius: 24% / 30%;
-  background: linear-gradient(#dfe0e8 0%, #bcbdca 60%, #a2a4b4 100%);
-  box-shadow:
-    0 calc(5 * var(--u)) 0 #1b1f33,
-    0 calc(8 * var(--u)) calc(9 * var(--u)) rgb(0 0 0 / 45%),
-    inset 0 calc(3 * var(--u)) calc(4 * var(--u)) rgb(255 255 255 / 80%);
-  rotate: -12deg;
-}
-
-.rocker .key {
-  position: relative;
-  display: grid;
-  width: 100%;
-  height: 50%;
-  place-items: center;
-}
-
-.rocker .key span {
-  width: calc(34 * var(--u));
-  height: calc(34 * var(--u));
-  border: calc(9 * var(--u)) solid #2a2f48;
-  border-width: calc(9 * var(--u)) 0 0 calc(9 * var(--u));
-  rotate: 45deg;
-  translate: 0 calc(8 * var(--u));
-}
-
-.rocker .rocker-down span {
-  rotate: 225deg;
-  translate: 0 calc(-8 * var(--u));
-}
-
-.keypad {
-  position: absolute;
-  inset: 0;
+/* ---- the 3310 skin ----
+   The artwork is a vector redraw of a photograph (see index.html). Every key box is placed by its left / top / width /
+   height in the pixels of that photo (--bx, --by, --bw, --bh, generated with the artwork, see the end of this block).
+   The face of a key is an SVG inside its button, and only the painted shape of the face reacts to the pointer, so
+   keys can nest between each other. The prints on the faces are part of the SVG, the text elements are for the 6310. */
+.phone[data-model='3310'] .key {
+  top: calc(var(--by) * var(--q));
+  left: calc(var(--bx) * var(--q));
+  width: calc(var(--bw) * var(--q));
+  height: calc(var(--bh) * var(--q));
   pointer-events: none;
 }
 
-.digit {
-  top: calc((var(--y) - 55) * var(--u));
-  left: calc((var(--x) - 86) * var(--u));
-  display: flex;
-  width: calc(172 * var(--u));
-  height: calc(110 * var(--u));
-  align-items: center;
-  justify-content: center;
-  gap: calc(10 * var(--u));
-  border-radius: 50%;
-  background: radial-gradient(ellipse at 50% 28%, #ebecf2 0%, #cbcdd8 48%, #a2a5b7 100%);
-  box-shadow:
-    0 calc(6 * var(--u)) 0 #171b2d,
-    0 calc(9 * var(--u)) calc(9 * var(--u)) rgb(0 0 0 / 50%),
-    inset 0 calc(3 * var(--u)) calc(4 * var(--u)) rgb(255 255 255 / 85%),
-    inset 0 calc(-6 * var(--u)) calc(8 * var(--u)) rgb(60 64 92 / 32%);
-  pointer-events: auto;
-  rotate: calc(var(--r) * 1deg);
+.phone[data-model='3310'] .key b,
+.phone[data-model='3310'] .key small,
+.phone[data-model='3310'] .key span,
+.phone[data-model='3310'] .key i {
+  display: none;
 }
 
-.digit b {
-  align-self: flex-start;
-  margin-top: calc(12 * var(--u));
-  font: 800 calc(68 * var(--u)) / 1 Arial, Helvetica, sans-serif;
-  color: #1c3a2c;
+.n3-face {
+  position: absolute;
+  inset: 0;
+  display: none;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
 }
 
-.digit small {
-  align-self: flex-end;
-  margin-bottom: calc(18 * var(--u));
-  font: 700 calc(30 * var(--u)) / 1 Arial, Helvetica, sans-serif;
-  color: #263a33;
-  letter-spacing: 0.02em;
+.phone[data-model='3310'] .n3-face {
+  display: block;
 }
 
-.digit .star {
-  font-size: calc(84 * var(--u));
-  margin-top: calc(22 * var(--u));
+.n3-hit {
+  cursor: pointer;
+  pointer-events: visiblePainted;
 }
 
-.digit .mail {
-  letter-spacing: -0.12em;
-  font-size: calc(34 * var(--u));
+.phone[data-model='3310'] .key:focus-visible {
+  outline: none;
 }
 
-.digit .space {
-  font-size: calc(34 * var(--u));
+.phone[data-model='3310'] .key:focus-visible .n3-focus {
+  opacity: 1;
 }
+
+.phone[data-model='3310'] .key.is-down {
+  translate: 0 calc(7 * var(--q));
+  filter: brightness(0.9);
+}
+
+/* The rocker is one piece of plastic: only the pressed end is shaded. */
+.phone[data-model='3310'] .rocker .key.is-down {
+  translate: none;
+  filter: none;
+}
+
+.phone[data-model='3310'] .rocker .key.is-down .n3-shade {
+  opacity: 0.24;
+}
+
+@media (forced-colors: active) {
+  .phone[data-model='3310'] .key:focus-visible {
+    outline: 3px solid Highlight;
+  }
+}
+
+/* Box of every key and the slot of the LCD canvas (photo pixels): generated with the artwork. */
+.phone[data-model='3310'] [data-key='select'] { --bx: 371; --by: 1569; --bw: 538; --bh: 172; }
+.phone[data-model='3310'] [data-key='back'] { --bx: 171; --by: 1642; --bw: 282; --bh: 258; }
+.phone[data-model='3310'] [data-key='up'] { --bx: 831; --by: 1639; --bw: 278; --bh: 266; }
+.phone[data-model='3310'] [data-key='down'] { --bx: 697; --by: 1732; --bw: 260; --bh: 253; }
+.phone[data-model='3310'] [data-key='1'] { --bx: 126; --by: 1965.5; --bw: 280; --bh: 194; }
+.phone[data-model='3310'] [data-key='2'] { --bx: 492.5; --by: 2023.9; --bw: 298; --bh: 180; }
+.phone[data-model='3310'] [data-key='3'] { --bx: 877; --by: 1965.5; --bw: 280; --bh: 194; }
+.phone[data-model='3310'] [data-key='4'] { --bx: 139.9; --by: 2179.6; --bw: 280; --bh: 194; }
+.phone[data-model='3310'] [data-key='5'] { --bx: 492.5; --by: 2238.3; --bw: 298; --bh: 180; }
+.phone[data-model='3310'] [data-key='6'] { --bx: 863.1; --by: 2179.6; --bw: 280; --bh: 194; }
+.phone[data-model='3310'] [data-key='7'] { --bx: 153.5; --by: 2393.7; --bw: 280; --bh: 194; }
+.phone[data-model='3310'] [data-key='8'] { --bx: 492.5; --by: 2452.9; --bw: 298; --bh: 180; }
+.phone[data-model='3310'] [data-key='9'] { --bx: 849.5; --by: 2393.7; --bw: 280; --bh: 194; }
+.phone[data-model='3310'] [data-key='*'] { --bx: 166.9; --by: 2607.3; --bw: 280; --bh: 194; }
+.phone[data-model='3310'] [data-key='0'] { --bx: 492.5; --by: 2667.3; --bw: 298; --bh: 180; }
+.phone[data-model='3310'] [data-key='#'] { --bx: 836.1; --by: 2607.3; --bw: 280; --bh: 194; }
+.phone[data-model='3310'] .lcd-glass { left: calc(205.6 * var(--q)); top: calc(828.4 * var(--q)); width: calc(871.9 * var(--q)); height: calc(617.2 * var(--q)); }
+
 
 /* ---- the 6310 skin ----
    Its art is drawn in the pixels of a reference photo; --p is the size of one such pixel. Every key box is placed by
@@ -297,6 +241,18 @@ body {
   width: calc(590 * var(--u));
   height: calc(500 * var(--u));
   border-radius: calc(6 * var(--u)) calc(6 * var(--u)) calc(22 * var(--u)) calc(22 * var(--u));
+  background: radial-gradient(120% 100% at 50% 40%, #a8c38e, #92b27b 70%, #86a671);
+  box-shadow:
+    inset 0 0 calc(24 * var(--u)) rgb(24 44 12 / 55%),
+    inset 0 calc(5 * var(--u)) calc(10 * var(--u)) rgb(0 0 0 / 35%);
+}
+
+.phone[data-model='6310'] .lcd-glass::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(118deg, rgb(255 255 255 / 20%) 0 20%, transparent 38%);
+  content: '';
+  pointer-events: none;
 }
 
 .phone[data-model='6310'] .rocker {

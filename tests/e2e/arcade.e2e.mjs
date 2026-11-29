@@ -566,6 +566,34 @@ describe('Nokia 3310 arcade (end to end)', { concurrency: 3 }, () => {
     await close();
   });
 
+  test('keys react to their painted shape only: each answers inside its own shape, the plastic between keys does nothing', async () => {
+    const { page, problems, close } = await open({ viewport: { width: 390, height: 844 }, dpr: 2 });
+    const hit = await page.evaluate(() => {
+      const answered = [];
+      for (const button of document.querySelectorAll('button[data-key]')) {
+        const box = button.getBoundingClientRect();
+        const found = Array.from({ length: 144 }, (_, i) => [box.left + (box.width * ((i % 12) + 0.5)) / 12, box.top + (box.height * (Math.floor(i / 12) + 0.5)) / 12])
+          .some(([x, y]) => document.elementFromPoint(x, y)?.closest('button[data-key]') === button);
+        if (found) answered.push(button.dataset.key);
+      }
+      return answered;
+    });
+    assert.equal(hit.length, 16, `every key has a shape that can be hit (found: ${hit.join(' ')})`);
+
+    // Plastic between keys (photo pixels): the chin of the ring, the body between key rows, and corners of key boxes
+    // that lie outside the shape of the key they belong to.
+    const phone = await page.locator('#phone').boundingBox();
+    const before = await snap(page);
+    for (const [x, y] of [[640, 1905], [450, 2200], [830, 2420], [60, 2300], [140, 1975], [1155, 1975], [710, 1745]]) {
+      await page.mouse.click(phone.x + (x * phone.width) / 1283, phone.y + (y * phone.width) / 1283);
+    }
+    assert.deepEqual(await snap(page), before, 'clicking the plastic between keys presses nothing');
+    await page.locator('[data-key="2"]').click();
+    assert.notDeepEqual(await snap(page), before, 'while a key press still works');
+    assert.deepEqual(problems, []);
+    await close();
+  });
+
   test('accessibility: announcements, labels, focus ring, tap-target sizes, sound toggle', async () => {
     const { page, problems, close } = await open({ viewport: { width: 390, height: 844 }, dpr: 2 });
     const announced = () => page.locator('#announcer').innerText();
@@ -580,13 +608,28 @@ describe('Nokia 3310 arcade (end to end)', { concurrency: 3 }, () => {
       assert.ok(button.width >= 36 && button.height >= 34, `${button.name} is at least 36x34 css px (${button.width.toFixed(0)}x${button.height.toFixed(0)})`);
     }
 
-    await tab(page);
-    const focused = await page.evaluate(() => {
-      const element = document.activeElement;
-      return { key: element?.dataset?.key ?? null, outline: getComputedStyle(element).outlineStyle };
-    });
-    assert.notEqual(focused.key, null, 'Tab reaches the on-screen keys');
-    assert.notEqual(focused.outline, 'none', 'the focused key has a visible focus ring');
+    // Every key can be reached with Tab (in reading order), and the focused key outlines its own shape.
+    const reached = [];
+    for (let i = 0; i < 16; i += 1) {
+      await tab(page);
+      reached.push(
+        await page.evaluate(() => {
+          const element = document.activeElement;
+          const opacity = (button) => [...button.querySelectorAll('.n3-focus')].map((ring) => getComputedStyle(ring).opacity);
+          const others = [...document.querySelectorAll('button[data-key]')].filter((button) => button !== element).flatMap(opacity);
+          return { key: element?.dataset?.key ?? null, own: opacity(element), others };
+        }),
+      );
+    }
+    assert.deepEqual(
+      reached.map((entry) => entry.key),
+      ['select', 'back', 'up', 'down', '1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#'],
+      'Tab reaches all 16 on-screen keys',
+    );
+    for (const entry of reached) {
+      assert.ok(entry.own.length > 0 && entry.own.every((opacity) => opacity === '1'), `key ${entry.key} shows a focus ring along its own shape`);
+      assert.ok(entry.others.every((opacity) => opacity === '0'), `no other key shows a focus ring while ${entry.key} is focused`);
+    }
 
     const toggle = page.locator('#sound');
     assert.equal(await toggle.getAttribute('aria-pressed'), 'true');

@@ -49,8 +49,8 @@ so the page stays usable with a keyboard or a screen reader. Records and options
 ## How it is built
 
 ```
-index.html · styles.css          the phone: SVG body + HTML keys, all sized in 1/880 of the phone width (the 6310 skin is
-                                 drawn in the pixels of a reference photo: see the "6310 skin" comment in styles.css)
+index.html · styles.css          the phone: vector artwork + one HTML button per key (with an SVG face), sized in photo pixels
+                                 (the 6310 skin is drawn in the pixels of another reference photo: see the "6310 skin" comment in styles.css)
 src/main.js                      page glue: animation loop, canvas dot-matrix, keyboard/pointer/touch, audio, a11y hooks
 src/phone.js                     the "phone" state machine: menu → start screen → game → pause / game over, records
 src/lcd.js  src/font.js          84 × 48 1-bit framebuffer, 5×7 and 3×5 bitmap fonts (with Polish letters)
@@ -62,6 +62,13 @@ scripts/                         build, static server, documentation screenshots
 
 Design decisions worth knowing:
 
+- **A 3310 drawn from a photograph.** The artwork of the 3310 skin is a vector redraw of a public-domain photo of a real 3310 (Wikimedia
+  Commons, "Nokia 3310 blue.jpg", Michael Brandtner): outlines and prints (digits, letters, the **C** and rocker symbols, the wordmark) were
+  traced from it, mirrored about the phone's axis and smoothed; colours were sampled from it. Every measurement of the skin is a pixel of
+  that photo. The **C** key and the rocker are the one-piece, slanted shapes of the real phone (the rocker is pressed at either end),
+  the Navi key is the flat lens with its blue bar, and the keypad keys are the tilted lenses with their letters.
+- **Keys react to their painted shape.** Each key is a `<button>` whose face is a small SVG; the button itself ignores the pointer and
+  only the painted shape counts, so neighbouring keys never steal each other's clicks. The focus ring follows the outline of the key.
 - **A real 84 × 48 LCD.** Games draw into a 1-bit framebuffer (`createLcd`) — no canvas, no `fillText`. The page draws that frame as
   a dot-matrix at an integer scale (cells with a 1 px gap) and with pixels about 20 % taller than wide, like the real display.
   The result is crisp at any zoom or device-pixel ratio.
@@ -97,5 +104,7 @@ Pull requests run the first three steps only. In parallel, an informational job 
 ## Legal
 
 Nokia, 3310 and 6310 are trademarks of their respective owners; this project is not affiliated with or endorsed by them. No Nokia, Elektronika
-or Nintendo code, graphics or sounds are used. Reference photos used while designing (Wikimedia Commons, CC BY-SA 3.0 / 4.0 or public
-domain; listed in [scope.md](scope.md)) are not part of the repository.
+or Nintendo code, graphics or sounds are used. The outlines and prints of the 3310 artwork were traced from a public-domain photograph
+(Wikimedia Commons, "Nokia 3310 blue.jpg", Michael Brandtner); the photo itself is not part of the repository. Other reference photos used
+while designing (Wikimedia Commons, CC BY-SA 3.0 / 4.0 or public domain; listed in [scope.md](scope.md)) were only looked at and are not part
+of the repository either.

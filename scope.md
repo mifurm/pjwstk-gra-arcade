@@ -151,6 +151,9 @@ niezgodnie z oryginałem (ściany w Wężu, układ planszy w „Wilku i Zającu�
 - HandWiki, „Nokia 3310” oraz instrukcja Nokia 3310 (klawisz Navi, C, przewijanie; ekran 84 × 48).
 - Zdjęcia poglądowe z Wikimedia Commons (CC BY-SA 4.0): *Nokia 3310 – Front.jpg*, *Nu Pogodi! Game Handheld (Front).png* —
   użyte wyłącznie jako odniesienie do układu, nie są częścią projektu.
+- Zdjęcie *Nokia 3310 blue.jpg* z Wikimedia Commons (autor: Michael Brandtner, domena publiczna): z niego odrysowano wektorowo
+  kontury i nadruki telefonu 3310 (korpus, pierścień, klawisze C, Navi i przewijania, klawiaturę, napis, okno ekranu); same
+  zdjęcie nie jest częścią projektu.
 - Zdjęcia poglądowe Nokii 6310i z Wikimedia Commons (CC BY-SA 3.0 lub domena publiczna): *Nokia 6310i.jpg*, *Nokia6310i.JPG*,
   *N6310i gross.jpg* — użyte wyłącznie jako odniesienie do proporcji i układu klawiszy; grafika telefonu jest narysowana od zera
   i żadne zdjęcie nie jest częścią projektu.

@@ -19,7 +19,7 @@ BASE_URL=https://mifurm.github.io/pjwstk-gra-arcade/ npm run test:e2e   # the sa
 | Unit — Tetris (`tests/tetris.test.js`) | 38 | pass | gravity table, lock delay and its 15 resets, SRS kicks, 7-bag, scoring, levels, 4 × 80 ms clear animation, game over, frame-size independence, strict rendering including 7-digit scores, 9 000-operation fuzz |
 | Unit — Wolf & Hare (`tests/wolf-hare.test.js`) | 33 | pass | 5-position eggs, catch / miss, 1 vs 0.5 penalty with the hare, resets at 200 / 500, game A inactive-chute table, 999 lap, tempo properties, fairness of spawning, frame-size independence, 12 000-operation fuzz |
 | **Unit total** | **123** | **pass** | 0.4 s |
-| End-to-end (Playwright / Chromium) on the built `dist/` | 20 | pass | see section 2 |
+| End-to-end (Playwright / Chromium) on the built `dist/` | 21 | pass | see section 2 |
 
 The game authors also ran **mutation experiments** against their own tests (hand-made faults in the rules: 72 for Snake, 44 for
 Tetris, about 44 for Wolf & Hare). Every mutant was caught; the experiments exposed two real bugs (below).
@@ -37,7 +37,7 @@ Tetris, about 44 for Wolf & Hare). Every mutant was caught; the experiments expo
 9. Wolf & Hare: wolf positions follow the keys `1 3 7 9 / 4 6 / 2 8`; a bot catches ≥ 8 eggs; idling ends the game after three misses; replay starts fresh.
 10. Wolf & Hare: game B uses all four chutes.
 11. The game pauses by itself when the tab is hidden.
-12. Accessibility: live-region announcements, 16 labelled keys of at least 36 × 34 px on a phone (both skins), visible focus ring (in the 6310 skin the focused key outlines its own shape), sound toggle remembered.
+12. Accessibility: live-region announcements, 16 labelled keys of at least 36 × 34 px on a phone (both skins), visible focus ring (in both skins the focused key outlines its own shape; in the 3310 skin Tab walks all 16 keys in reading order and exactly one ring is shown at a time), sound toggle remembered.
 13. Tab / Enter keep their normal meaning on a focused link (it opens in a new tab) while the keyboard still drives the phone afterwards.
 14. Responsive: phone, small phone, laptop, desktop (whole phone fits) and landscape phone / short window (usable size, no clipped LCD, every key ≥ 24 × 24 px) — in both skins.
 15. Fuzz: 1 500 random key events in each game with 4× speed produce no error.
@@ -46,8 +46,10 @@ Tetris, about 44 for Wolf & Hare). Every mutant was caught; the experiments expo
 18. 6310 keys: every key is hit at its own centre (the painted shapes never overlap) and the gap between the scroll keys is not a key.
 19. 6310: holding a key repeats it (Tetris slides to the wall).
 20. 6310: touch taps open, play, pause and leave every game.
+21. 3310 keys react to their painted shape only: every key can be hit inside its own shape, while the plastic between keys and the corners
+    of key boxes that lie outside a key's shape press nothing (mutation-checked: with `pointer-events` restored on the buttons it fails).
 
-Run locally against `dist/`: **20 / 20 passed in about 14 s** (3 tests in parallel). The skin scenarios also pass in WebKit
+Run locally against `dist/`: **21 / 21 passed in about 14 s** (3 tests in parallel). All scenarios also pass in WebKit
 (`E2E_BROWSER=webkit`).
 
 ## 3. Defects found and fixed in this cycle
@@ -71,6 +73,7 @@ Run locally against `dist/`: **20 / 20 passed in about 14 s** (3 tests in parall
 | 15 | independent code review | documentation links to files that did not exist | files added |
 | 16 | independent code review | tempo curve loses the ≥ 5 % jump at hundreds from the 3rd lap | documented in `scope.md` (matters only after ≈ 2 000 points) |
 | 17 | independent code review (suspicions) | audio unlock only on `pointerdown`; a record lost when a run is left from the pause screen; a stale stored value could win after a failed write | unlock on release and click; the record is banked when leaving; memory wins after a failed write |
+| 18 | user review of the phone | the **C** key, the rocker and the keypad of the 3310 looked unnatural: CSS-rounded rectangles, a rotated box and two borders as chevrons | the front of the 3310 is redrawn as vectors traced from a public-domain photograph of the real phone: one-piece slanted C key and rocker with their printed symbols, flat Navi lens, tilted keypad lenses with digits and letters, the light ring with its chin and the LCD window; keys react to their painted shape and the focus ring follows it (scenarios 12 and 21) |
 
 The independent review found **no game-logic defect** in any of the three games (it compared the SRS kick tables line by line, checked
 frame-rate independence over 3 games × options × 4 seeds × 7 frame sizes with 0 differences, and fuzzed the shell with 300 runs of junk input).
