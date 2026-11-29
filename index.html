@@ -4,16 +4,16 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#0e1117">
-    <meta name="description" content="Wąż, Tetris i Wilk i Zając na ekranie telefonu w stylu Nokia 3310. Nieoficjalny projekt fanowski.">
-    <title>Nokia 3310 · Wąż, Tetris, Wilk i Zając</title>
+    <meta name="description" content="Wąż, Tetris i Wilk i Zając na ekranie telefonu w stylu Nokia 3310 lub 6310. Nieoficjalny projekt fanowski.">
+    <title>Nokia 3310 / 6310 · Wąż, Tetris, Wilk i Zając</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='8' y='1' width='16' height='30' rx='5' fill='%23353c5e'/%3E%3Crect x='11' y='7' width='10' height='7' rx='1' fill='%238cae76'/%3E%3Crect x='11' y='18' width='4' height='3' rx='1.5' fill='%23c9cad2'/%3E%3Crect x='17' y='18' width='4' height='3' rx='1.5' fill='%23c9cad2'/%3E%3Crect x='11' y='23' width='4' height='3' rx='1.5' fill='%23c9cad2'/%3E%3Crect x='17' y='23' width='4' height='3' rx='1.5' fill='%23c9cad2'/%3E%3C/svg%3E">
     <link rel="stylesheet" href="./styles.css">
     <script type="module" src="./src/main.js"></script>
   </head>
   <body>
     <main class="stage">
-      <section class="phone" id="phone" aria-label="Telefon w stylu Nokia 3310">
-        <svg class="phone-art" viewBox="0 0 880 2000" aria-hidden="true" focusable="false">
+      <section class="phone" id="phone" data-model="3310" aria-label="Telefon w stylu Nokia 3310">
+        <svg class="phone-art art-3310" viewBox="0 0 880 2000" aria-hidden="true" focusable="false">
           <defs>
             <linearGradient id="body-fill" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0" stop-color="#363c5c" />
@@ -66,35 +66,201 @@
           <rect x="122" y="512" width="636" height="454" rx="24" fill="none" stroke="#fff" stroke-opacity="0.14" stroke-width="3" />
         </svg>
 
+        <!-- Nokia 6310 skin. Shapes are drawn in the pixels of a reference photo (see --p in styles.css) and the
+             keys paint their own faces from the shared symbols below; the 3310 skin does not use any of this. -->
+        <svg class="svg-defs" width="0" height="0" aria-hidden="true" focusable="false">
+          <defs>
+            <linearGradient id="n6-key" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#6d737b" />
+              <stop offset="0.5" stop-color="#474c54" />
+              <stop offset="1" stop-color="#2a2e34" />
+            </linearGradient>
+            <linearGradient id="n6-soft" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#7d838a" />
+              <stop offset="0.55" stop-color="#5b6168" />
+              <stop offset="1" stop-color="#454a50" />
+            </linearGradient>
+            <linearGradient id="n6-lens" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#dde0e3" />
+              <stop offset="0.55" stop-color="#b9bec3" />
+              <stop offset="1" stop-color="#90979d" />
+            </linearGradient>
+
+            <g id="n6-key-side">
+              <path class="n6-edge" fill="url(#n6-key)" d="M0 15C6 6 25 0.2 50 0.2C62 0.2 72 2.5 77 9C83 17 82 26 74 31C62 36 40 37 24 34C10 31 2 23 0 15Z" />
+              <path fill="none" stroke="#e4e8ec" stroke-opacity="0.7" stroke-width="0.9" stroke-linecap="round" d="M72 30.8C60 35 40 35.6 26 32.8" />
+              <path fill="none" stroke="#fff" stroke-opacity="0.5" stroke-width="1.5" stroke-linecap="round" d="M4 11.5C9 7 17 4 26 3" />
+            </g>
+            <g id="n6-key-mid">
+              <path class="n6-edge" fill="url(#n6-key)" d="M2 12C6 5 17 1.4 33 0.8H60C76 1.4 87 5 91 11.5C94 17 92 23 86 27C76 33 60 35 46 35C31 35 14 32.5 6 26.5C1 22.5 0 16.5 2 12Z" />
+              <path fill="none" stroke="#e4e8ec" stroke-opacity="0.7" stroke-width="0.9" stroke-linecap="round" d="M84 27C74 32.5 60 34.2 46 34.2" />
+              <path fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="1.3" stroke-linecap="round" d="M5 10C10 5.5 20 3 32 2.6" />
+            </g>
+            <g id="n6-key-soft">
+              <path class="n6-edge" fill="url(#n6-soft)" d="M103 406L162 410.5C166 411.5 168.5 414 169 418L169.5 426C163 429 152 433.5 144 439C137 444 133 450 130 456C126 459 120 458 115 453C108 446 103 434 101 420C100 413 100.5 407.5 103 406Z" />
+              <path fill="none" stroke="#fff" stroke-opacity="0.55" stroke-width="1" stroke-linecap="round" d="M104.5 407.2L160 411.4" />
+              <path fill="#3d7be0" d="M111.2 418L114.4 417.3L119.2 431.8L117 431Z" />
+            </g>
+          </defs>
+        </svg>
+
+        <svg class="phone-art art-6310" viewBox="0 0 880 2280" aria-hidden="true" focusable="false">
+          <defs>
+            <linearGradient id="n6-shell" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stop-color="#4a4f55" />
+              <stop offset="0.045" stop-color="#c0c4c8" />
+              <stop offset="0.13" stop-color="#989da2" />
+              <stop offset="0.5" stop-color="#82878d" />
+              <stop offset="0.87" stop-color="#92979c" />
+              <stop offset="0.955" stop-color="#b6babe" />
+              <stop offset="1" stop-color="#43484e" />
+            </linearGradient>
+            <linearGradient id="n6-shade" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#fff" stop-opacity="0.26" />
+              <stop offset="0.28" stop-color="#fff" stop-opacity="0" />
+              <stop offset="0.5" stop-color="#000" stop-opacity="0" />
+              <stop offset="1" stop-color="#000" stop-opacity="0.34" />
+            </linearGradient>
+            <linearGradient id="n6-chrome" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#f1f3f5" />
+              <stop offset="0.55" stop-color="#d2d6d9" />
+              <stop offset="1" stop-color="#b9bec3" />
+            </linearGradient>
+            <linearGradient id="n6-cover" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#9aa1a9" />
+              <stop offset="1" stop-color="#7b838b" />
+            </linearGradient>
+            <linearGradient id="n6-cover-sheen" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stop-color="#fff" stop-opacity="0.34" />
+              <stop offset="0.28" stop-color="#fff" stop-opacity="0" />
+              <stop offset="0.8" stop-color="#000" stop-opacity="0" />
+              <stop offset="1" stop-color="#000" stop-opacity="0.24" />
+            </linearGradient>
+            <linearGradient id="n6-dome" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#b4b9bf" />
+              <stop offset="1" stop-color="#8f969d" />
+            </linearGradient>
+            <linearGradient id="n6-panel" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#8a8f96" />
+              <stop offset="1" stop-color="#686d74" />
+            </linearGradient>
+            <linearGradient id="n6-wing" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#dfe2e5" />
+              <stop offset="1" stop-color="#a9aeb4" />
+            </linearGradient>
+            <linearGradient id="n6-plate" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#cfd3d6" />
+              <stop offset="1" stop-color="#9ea4aa" />
+            </linearGradient>
+
+            <path id="n6-body" d="M199 3C238 3 276 8 297 20C310 28 318 55 323 80C332 115 340 160 342 200C344 235 345 270 345 300C345 340 342 400 339 450C337 500 335 550 332 600C330 650 327 700 324 750C322 768 312 779 298 780H100C86 779 76 768 74 750C71 700 68 650 66 600C63 550 61 500 59 450C56 400 53 340 53 300C53 270 54 235 56 200C58 160 66 115 75 80C80 55 88 28 101 20C122 8 160 3 199 3Z" />
+            <path id="n6-face" d="M199 10C238 10 273 13 290 27C303 38 311 68 315 100C319 135 325 165 329 200C330 230 331 265 331 300C331 340 328 410 324 460C322 485 308 508 286 524C260 534 228 541 199 543C170 541 138 534 112 524C90 508 76 485 74 460C70 410 67 340 67 300C67 265 68 230 69 200C73 165 79 135 83 100C87 68 95 38 108 27C125 13 160 10 199 10Z" />
+            <path id="n6-cover-shape" d="M199 14.5C224 14.5 249 15 264 17L270 21C279 48 287 80 292 110C297 145 302 185 308 214H90C96 185 101 145 106 110C111 80 119 48 128 21L134 17C149 15 174 14.5 199 14.5Z" />
+            <g id="n6-slit">
+              <path fill="#34383e" d="M0 -41.5C4.2 -41.5 6 -38.6 5.8 -34.5L4.8 -19L1.1 42H-1.1L-4.8 -19L-5.8 -34.5C-6 -38.6 -4.2 -41.5 0 -41.5Z" />
+              <path fill="#cdd2d6" d="M0.9 -29.5C3 -29.5 3.9 -27.6 3.7 -25L3 -13L0.6 36H-0.3L-2.7 -13L-3.2 -25C-3.4 -27.6 -2 -29.5 0.9 -29.5Z" />
+              <circle cy="-35.5" r="2.9" fill="#14171a" />
+              <circle cy="21" r="1.9" fill="#14171a" />
+            </g>
+            <g id="n6-wing-shape">
+              <path fill="url(#n6-wing)" stroke="#2a2e33" stroke-width="1.2" d="M93.5 487L127 481.5C132 489 148 506 175.5 522.5L176 538C150 536.5 126 530.5 108 518.5C98 511 92 498 93.5 487Z" />
+              <path fill="none" stroke="#fff" stroke-opacity="0.75" stroke-width="1" stroke-linecap="round" d="M95.5 486.2L125.5 481.2" />
+            </g>
+            <g id="n6-handset">
+              <path fill="none" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" d="M108.2 495.8L111.5 493Q123.5 497.5 126.5 510L123.5 512.6" />
+            </g>
+          </defs>
+
+          <g transform="matrix(2.877 0 0 2.877 -132.5 11.4)">
+            <use href="#n6-body" fill="url(#n6-shell)" />
+            <use href="#n6-body" fill="url(#n6-shade)" />
+
+            <use href="#n6-face" fill="url(#n6-chrome)" stroke="#33373c" stroke-width="1.2" />
+
+            <use href="#n6-cover-shape" fill="url(#n6-cover)" stroke="#3c4146" stroke-width="1" />
+            <use href="#n6-cover-shape" fill="url(#n6-cover-sheen)" />
+            <path fill="url(#n6-dome)" d="M91 213C120 195 162 184 199 183.5C236 184 278 195 307 213Z" />
+            <path fill="#41464c" d="M93 214H305V219H93Z" />
+            <use href="#n6-slit" transform="translate(199.5 59)" />
+            <use href="#n6-slit" transform="translate(161 60.5) rotate(-15.8) scale(0.75)" />
+            <use href="#n6-slit" transform="translate(237 61) rotate(11.4) scale(0.72)" />
+            <text x="199" y="149" text-anchor="middle" textLength="92" lengthAdjust="spacingAndGlyphs" font-family="'Helvetica Neue', Arial, sans-serif" font-weight="700" font-size="21" fill="#32363c">NOKIA</text>
+
+            <path fill="#22272c" stroke="#0e1114" stroke-width="1" d="M93 213H305V385Q305 395 295 395H103Q93 395 93 385Z" />
+            <path fill="url(#n6-panel)" stroke="#25282d" stroke-width="1" d="M93 395H305C304 410 302 424 295 436C288 448 278 456 266 460H132C120 456 110 448 103 436C96 424 94 410 93 395Z" />
+
+            <path fill="none" stroke="#2a2e33" stroke-width="5.2" d="M141 463C145 442 168 428.5 199 428.5C230 428.5 253 442 257 463" />
+            <path fill="none" stroke="#d0d4d8" stroke-width="3" d="M141 463C145 442 168 428.5 199 428.5C230 428.5 253 442 257 463" />
+            <path fill="none" stroke="#2a2e33" stroke-width="1.4" d="M131 486C134 510 163 527.5 199 527.5C235 527.5 264 510 267 486" />
+            <path fill="none" stroke="#f4f6f7" stroke-opacity="0.7" stroke-width="1" d="M133.5 487C137 508 165 524.5 199 524.5C233 524.5 261 508 264.5 487" />
+
+            <use href="#n6-wing-shape" />
+            <use href="#n6-wing-shape" transform="matrix(-1 0 0 1 398 0)" />
+            <use href="#n6-handset" stroke="#1b8a80" />
+            <use href="#n6-handset" stroke="#b5163f" transform="matrix(-1 0 0 1 398 0)" />
+            <path fill="url(#n6-wing)" stroke="#2a2e33" stroke-width="1.2" d="M176 523.5C190 521.5 208 521.5 222 523.5L222.5 538.5H175.5Z" />
+
+            <path fill="url(#n6-plate)" stroke="#34383d" stroke-width="1.2" d="M129 735C150 731.5 175 730 199 730C223 730 248 731.5 269 735L288 776C289 778.5 288 780 285 780H113C110 780 109 778.5 110 776Z" />
+
+            <use href="#n6-body" fill="none" stroke="#25292d" stroke-width="1.8" />
+          </g>
+        </svg>
+
         <div class="lcd-glass" id="lcd-glass">
           <canvas id="lcd" role="img" aria-label="Ekran telefonu"></canvas>
         </div>
 
-        <button class="key navi" type="button" data-key="select" aria-label="Klawisz Navi: wybierz, pauza"><i></i></button>
-        <button class="key key-c" type="button" data-key="back" aria-label="Klawisz C: wstecz, pauza"><span>C</span></button>
+        <button class="key navi" type="button" data-key="select" aria-label="Klawisz Navi: wybierz, pauza"><svg class="face" viewBox="99 404 72 56" preserveAspectRatio="none" aria-hidden="true" focusable="false"><use class="hit" href="#n6-key-soft" /></svg><i></i></button>
+        <button class="key key-c" type="button" data-key="back" aria-label="Klawisz C: wstecz, pauza"><svg class="face" viewBox="227 404 72 56" preserveAspectRatio="none" aria-hidden="true" focusable="false"><use class="hit" href="#n6-key-soft" transform="matrix(-1 0 0 1 398 0)" /></svg><span>C</span></button>
         <div class="rocker" role="group" aria-label="Klawisz przewijania">
-          <button class="key rocker-up" type="button" data-key="up" aria-label="Przewiń w górę"><span aria-hidden="true"></span></button>
-          <button class="key rocker-down" type="button" data-key="down" aria-label="Przewiń w dół"><span aria-hidden="true"></span></button>
+          <button class="key rocker-up" type="button" data-key="up" aria-label="Przewiń w górę">
+            <svg class="face" viewBox="146 432 106 38" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+              <path class="hit n6-edge" fill="url(#n6-lens)" d="M148 462C152 449 172 437 199 434C226 437 246 449 250 462C236 466 218 467.5 199 467.5C180 467.5 162 466 148 462Z" />
+              <path fill="none" stroke="#fff" stroke-opacity="0.6" stroke-width="1" stroke-linecap="round" d="M156 454C166 444 182 438.5 199 437.5" />
+              <path fill="none" stroke="#4a86dc" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M190 451L199 445.5L208 451" />
+            </svg>
+            <span aria-hidden="true"></span>
+          </button>
+          <button class="key rocker-down" type="button" data-key="down" aria-label="Przewiń w dół">
+            <svg class="face" viewBox="146 478 106 41" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+              <path class="hit n6-edge" fill="url(#n6-lens)" d="M148 484C162 480.5 180 480 199 480C218 480 236 480.5 250 484C246 500 226 515 199 517C172 515 152 500 148 484Z" />
+              <path fill="none" stroke="#fff" stroke-opacity="0.55" stroke-width="1" stroke-linecap="round" d="M156 483C170 481.5 185 481 199 481" />
+              <path fill="none" stroke="#4a86dc" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M190 495L199 500.5L208 495" />
+            </svg>
+            <span aria-hidden="true"></span>
+          </button>
         </div>
 
         <div class="keypad" role="group" aria-label="Klawiatura telefonu">
-          <button class="key digit" type="button" data-key="1" style="--x: 195; --y: 1347; --r: 7" aria-label="1: Wąż, lub lewy górny róg w grze Wilk i Zając"><b>1</b><small class="mail" aria-hidden="true">oo</small></button>
-          <button class="key digit" type="button" data-key="2" style="--x: 440; --y: 1386; --r: 0" aria-label="2: Tetris, lub w górę"><b>2</b><small>abc</small></button>
-          <button class="key digit right" type="button" data-key="3" style="--x: 685; --y: 1347; --r: -7" aria-label="3: Wilk i Zając, lub prawy górny róg"><small>def</small><b>3</b></button>
-          <button class="key digit" type="button" data-key="4" style="--x: 205; --y: 1490; --r: 7" aria-label="4: w lewo"><b>4</b><small>ghi</small></button>
-          <button class="key digit" type="button" data-key="5" style="--x: 440; --y: 1528; --r: 0" aria-label="5: twardy zrzut w Tetrisie"><b>5</b><small>jkl</small></button>
-          <button class="key digit right" type="button" data-key="6" style="--x: 675; --y: 1490; --r: -7" aria-label="6: w prawo"><small>mno</small><b>6</b></button>
-          <button class="key digit" type="button" data-key="7" style="--x: 215; --y: 1634; --r: 7" aria-label="7: lewy dolny róg w grze Wilk i Zając"><b>7</b><small>pqrs</small></button>
-          <button class="key digit" type="button" data-key="8" style="--x: 440; --y: 1670; --r: 0" aria-label="8: w dół"><b>8</b><small>tuv</small></button>
-          <button class="key digit right" type="button" data-key="9" style="--x: 665; --y: 1634; --r: -7" aria-label="9: prawy dolny róg w grze Wilk i Zając"><small>wxyz</small><b>9</b></button>
-          <button class="key digit" type="button" data-key="*" style="--x: 225; --y: 1776; --r: 7" aria-label="Gwiazdka"><b class="star">*</b><small>+</small></button>
-          <button class="key digit" type="button" data-key="0" style="--x: 440; --y: 1812; --r: 0" aria-label="0"><b>0</b><small class="space" aria-hidden="true">_</small></button>
-          <button class="key digit right" type="button" data-key="#" style="--x: 655; --y: 1776; --r: -7" aria-label="Kratka"><small class="shift" aria-hidden="true">⌂</small><b>#</b></button>
+          <button class="key digit" type="button" data-key="1" style="--x: 195; --y: 1347; --r: 7" aria-label="1: Wąż, lub lewy górny róg w grze Wilk i Zając"><svg class="face" viewBox="0 0 83 36" preserveAspectRatio="none" aria-hidden="true" focusable="false"><use class="hit" href="#n6-key-side" /></svg><b>1</b><small class="mail" aria-hidden="true">oo</small></button>
+          <button class="key digit" type="button" data-key="2" style="--x: 440; --y: 1386; --r: 0" aria-label="2: Tetris, lub w górę"><svg class="face" viewBox="0 0 92 36" preserveAspectRatio="none" aria-hidden="true" focusable="false"><use class="hit" href="#n6-key-mid" /></svg><b>2</b><small>abc</small></button>
+          <button class="key digit right" type="button" data-key="3" style="--x: 685; --y: 1347; --r: -7" aria-label="3: Wilk i Zając, lub prawy górny róg"><svg class="face mirror" viewBox="0 0 83 36" preserveAspectRatio="none" aria-hidden="true" focusable="false"><use class="hit" href="#n6-key-side" /></svg><small>def</small><b>3</b></button>
+          <button class="key digit" type="button" data-key="4" style="--x: 205; --y: 1490; --r: 7" aria-label="4: w lewo"><svg class="face" viewBox="0 0 83 36" preserveAspectRatio="none" aria-hidden="true" focusable="false"><use class="hit" href="#n6-key-side" /></svg><b>4</b><small>ghi</small></button>
+          <button class="key digit" type="button" data-key="5" style="--x: 440; --y: 1528; --r: 0" aria-label="5: twardy zrzut w Tetrisie"><svg class="face" viewBox="0 0 92 36" preserveAspectRatio="none" aria-hidden="true" focusable="false"><use class="hit" href="#n6-key-mid" /></svg><b>5</b><small>jkl</small></button>
+          <button class="key digit right" type="button" data-key="6" style="--x: 675; --y: 1490; --r: -7" aria-label="6: w prawo"><svg class="face mirror" viewBox="0 0 83 36" preserveAspectRatio="none" aria-hidden="true" focusable="false"><use class="hit" href="#n6-key-side" /></svg><small>mno</small><b>6</b></button>
+          <button class="key digit" type="button" data-key="7" style="--x: 215; --y: 1634; --r: 7" aria-label="7: lewy dolny róg w grze Wilk i Zając"><svg class="face" viewBox="0 0 83 36" preserveAspectRatio="none" aria-hidden="true" focusable="false"><use class="hit" href="#n6-key-side" /></svg><b>7</b><small>pqrs</small></button>
+          <button class="key digit" type="button" data-key="8" style="--x: 440; --y: 1670; --r: 0" aria-label="8: w dół"><svg class="face" viewBox="0 0 92 36" preserveAspectRatio="none" aria-hidden="true" focusable="false"><use class="hit" href="#n6-key-mid" /></svg><b>8</b><small>tuv</small></button>
+          <button class="key digit right" type="button" data-key="9" style="--x: 665; --y: 1634; --r: -7" aria-label="9: prawy dolny róg w grze Wilk i Zając"><svg class="face mirror" viewBox="0 0 83 36" preserveAspectRatio="none" aria-hidden="true" focusable="false"><use class="hit" href="#n6-key-side" /></svg><small>wxyz</small><b>9</b></button>
+          <button class="key digit" type="button" data-key="*" style="--x: 225; --y: 1776; --r: 7" aria-label="Gwiazdka"><svg class="face" viewBox="0 0 83 36" preserveAspectRatio="none" aria-hidden="true" focusable="false"><use class="hit" href="#n6-key-side" /></svg><b class="star">*</b><small>+</small></button>
+          <button class="key digit" type="button" data-key="0" style="--x: 440; --y: 1812; --r: 0" aria-label="0"><svg class="face" viewBox="0 0 92 36" preserveAspectRatio="none" aria-hidden="true" focusable="false"><use class="hit" href="#n6-key-mid" /></svg><b>0</b><small class="space" aria-hidden="true">_</small></button>
+          <button class="key digit right" type="button" data-key="#" style="--x: 655; --y: 1776; --r: -7" aria-label="Kratka"><svg class="face mirror" viewBox="0 0 83 36" preserveAspectRatio="none" aria-hidden="true" focusable="false"><use class="hit" href="#n6-key-side" /></svg><small class="shift" aria-hidden="true">⌂</small><b>#</b></button>
         </div>
       </section>
 
       <aside class="side" aria-label="Pomoc i ustawienia">
-        <h1>Nokia 3310 <span>Wąż · Tetris · Wilk i Zając</span></h1>
+        <h1><span id="model-name" class="model-name"><span class="only-3310">Nokia 3310</span><span class="only-6310">Nokia 6310</span></span><span>Wąż · Tetris · Wilk i Zając</span></h1>
+        <section class="appearance" aria-labelledby="appearance-title">
+          <h2 id="appearance-title">Wygląd telefonu</h2>
+          <label for="phone-model" class="visually-hidden">Model telefonu</label>
+          <select id="phone-model" class="model-select">
+            <option value="3310">Nokia 3310 · klasyczna</option>
+            <option value="6310">Nokia 6310 · srebrna</option>
+          </select>
+          <p id="model-hint" class="model-hint">
+            <span class="only-3310">Klawisz Navi wybiera i pauzuje, klawisz C cofa, a klawisz ∧∨ przewija.</span>
+            <span class="only-6310">Lewy klawisz funkcyjny wybiera i pauzuje, prawy cofa, a owalne klawisze ∧∨ przewijają. Słuchawki są tylko ozdobą.</span>
+          </p>
+        </section>
         <section aria-labelledby="help-title">
           <h2 id="help-title">Sterowanie</h2>
           <ul id="help" class="help"></ul>
@@ -106,12 +272,32 @@
           Po naciśnięciu Tab klawisze telefonu zachowują się jak zwykłe przyciski: Enter lub Spacja naciska klawisz, który ma fokus.
         </p>
         <p class="fineprint">
-          Nieoficjalny projekt edukacyjny i fanowski. Nokia i 3310 są znakami towarowymi ich właścicieli; gry napisano od zera,
+          Nieoficjalny projekt edukacyjny i fanowski. Nokia, 3310 i 6310 są znakami towarowymi ich właścicieli; gry napisano od zera,
           bez zasobów oryginalnych. Zasady gier opisano w <a href="https://github.com/mifurm/pjwstk-gra-arcade/blob/main/scope.md" target="_blank" rel="noopener">scope.md</a>.
         </p>
       </aside>
 
       <div id="announcer" class="visually-hidden" role="status" aria-live="polite"></div>
+
+      <script>
+        // Restores the chosen phone skin before the first paint, so a reload never flashes the 3310. The key is the
+        // one src/storage.js writes ('arcade3310:' + 'phone'); src/main.js wires the skin up once the modules have loaded.
+        (() => {
+          const skins = ['3310', '6310'];
+          let skin = new URLSearchParams(location.search).get('phone');
+          if (!skins.includes(skin)) {
+            try {
+              skin = localStorage.getItem('arcade3310:phone');
+            } catch {
+              skin = null;
+            }
+          }
+          if (skins.includes(skin)) {
+            document.querySelector('#phone').dataset.model = skin;
+            document.querySelector('#phone-model').value = skin;
+          }
+        })();
+      </script>
     </main>
   </body>
 </html>

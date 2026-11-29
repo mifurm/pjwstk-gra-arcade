@@ -6,11 +6,12 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { after, before, describe, test } from 'node:test';
-import { chromium } from 'playwright';
+import { chromium, firefox, webkit } from 'playwright';
 import { startServer } from '../../scripts/serve.mjs';
 
 const LIVE_URL = process.env.BASE_URL;
 const SHOTS = process.env.E2E_SCREENSHOTS;
+const ENGINE_NAME = process.env.E2E_BROWSER ?? 'chromium'; // chromium | firefox | webkit
 const ROOT = resolve(import.meta.dirname, '../..');
 
 let browser;
@@ -27,7 +28,9 @@ before(async () => {
     baseUrl = localServer.url;
   }
   if (SHOTS) mkdirSync(SHOTS, { recursive: true });
-  browser = await chromium.launch();
+  const engine = { chromium, firefox, webkit }[ENGINE_NAME];
+  assert.ok(engine, `unknown E2E_BROWSER "${ENGINE_NAME}"`);
+  browser = await engine.launch();
 });
 
 after(async () => {
@@ -36,15 +39,15 @@ after(async () => {
 });
 
 // ---- helpers ------------------------------------------------------------------------------------
-async function open({ seed = 1, timescale = 1, viewport = { width: 1280, height: 800 }, dpr = 1, touch = false } = {}) {
-  const context = await browser.newContext({ viewport, deviceScaleFactor: dpr, hasTouch: touch, isMobile: touch });
+async function open({ seed = 1, timescale = 1, viewport = { width: 1280, height: 800 }, dpr = 1, touch = false, skin = null } = {}) {
+  const context = await browser.newContext({ viewport, deviceScaleFactor: dpr, hasTouch: touch, isMobile: touch && ENGINE_NAME !== 'firefox' });
   const page = await context.newPage();
   const problems = [];
   page.on('console', (message) => message.type() === 'error' && problems.push(`console: ${message.text()}`));
   page.on('pageerror', (error) => problems.push(`pageerror: ${error}`));
   page.on('requestfailed', (request) => problems.push(`request failed: ${request.url()}`));
   page.on('response', (response) => response.status() >= 400 && problems.push(`${response.status()} ${response.url()}`));
-  const query = `?seed=${seed}${timescale > 1 ? `&timescale=${timescale}` : ''}`;
+  const query = `?seed=${seed}${timescale > 1 ? `&timescale=${timescale}` : ''}${skin ? `&phone=${skin}` : ''}`;
   await page.goto(`${baseUrl}${query}`, { waitUntil: 'load' });
   await page.waitForFunction(() => window.__arcade !== undefined);
   return { page, context, problems, close: () => context.close() };
@@ -54,11 +57,20 @@ const snap = (page) => page.evaluate(() => window.__arcade.snapshot());
 const press = async (page, ...keys) => {
   for (const key of keys) await page.keyboard.press(key);
 };
+// Safari-style engines skip buttons with Tab unless Option is held.
+const tab = (page) => page.keyboard.press(ENGINE_NAME === 'webkit' ? 'Alt+Tab' : 'Tab');
 const until = (page, predicate, arg = null, timeout = 20000) =>
   page.waitForFunction(({ source, argument }) => new Function('snapshot', 'arg', `return (${source})(snapshot, arg)`)(window.__arcade.snapshot(), argument), { source: predicate.toString(), argument: arg }, { timeout, polling: 25 });
 const shot = async (page, name) => {
   if (SHOTS) await page.screenshot({ path: join(SHOTS, `${name}.png`) });
 };
+const keySizes = (page) =>
+  page.locator('button[data-key]').evaluateAll((nodes) =>
+    nodes.map((node) => {
+      const box = node.getBoundingClientRect();
+      return { name: node.getAttribute('aria-label'), width: box.width, height: box.height };
+    }),
+  );
 
 // Starts a game from the menu with the keyboard: digit key, then Enter on "NOWA GRA".
 async function start(page, digit) {
@@ -99,6 +111,7 @@ describe('Nokia 3310 arcade (end to end)', { concurrency: 3 }, () => {
   test('loads cleanly, shows the games menu, and the LCD is crisp 1-bit dot-matrix', async () => {
     const { page, problems, close } = await open({ dpr: 2 });
     assert.match(await page.title(), /Nokia 3310/);
+    await page.waitForFunction(() => window.__arcade.lcd().includes('#'), null, { timeout: 5000 }); // first animation frame
     const snapshot = await snap(page);
     assert.equal(snapshot.screen, 'menu');
 
@@ -181,6 +194,118 @@ describe('Nokia 3310 arcade (end to end)', { concurrency: 3 }, () => {
     await until(touch.page, (s) => s.state.direction === 'up');
     assert.deepEqual(touch.problems, []);
     await touch.close();
+  });
+
+  test('switching phone skins preserves the paused game and keyboard selection does not drive it', async () => {
+    const { page, problems, close } = await open();
+    assert.equal(await page.locator('#phone').getAttribute('data-model'), '3310');
+    await start(page, '2');
+    await press(page, 'p');
+    const paused = await snap(page);
+    const pixels = await page.evaluate(() => new Promise((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve(window.__arcade.lcd()))),
+    ));
+    const selector = page.getByLabel('Model telefonu', { exact: true });
+    await selector.focus();
+    await press(page, 'ArrowDown');
+    await selector.selectOption('6310');
+    assert.deepEqual(await snap(page), paused, 'select navigation never sends movement keys to the game');
+    assert.equal(await page.locator('#phone').getAttribute('aria-label'), 'Telefon w stylu Nokia 6310');
+    assert.equal(await page.locator('#model-name').innerText(), 'Nokia 6310');
+    assert.equal(await page.locator('.art-6310').isVisible(), true);
+    assert.equal(await page.locator('.art-3310').isVisible(), false);
+    assert.equal(await page.evaluate(() => window.__arcade.lcd()), pixels, 'the game framebuffer is unchanged');
+    await shot(page, '12-phone-6310');
+    await selector.selectOption('3310');
+    assert.deepEqual(await snap(page), paused, 'switching back does not reset the game');
+    assert.equal(await page.locator('.art-3310').isVisible(), true);
+    await page.locator('[data-key="select"]').click();
+    await until(page, (s) => s.screen === 'play');
+    assert.deepEqual(problems, []);
+    await close();
+  });
+
+  test('the chosen skin is remembered across reloads, and ?phone= overrides it for one visit only', async () => {
+    const { page, problems, close } = await open();
+    await page.locator('#phone-model').selectOption('6310');
+    await page.reload();
+    await page.waitForFunction(() => window.__arcade !== undefined);
+    assert.equal(await page.locator('#phone').getAttribute('data-model'), '6310', 'the 6310 comes back after a reload');
+    assert.equal(await page.locator('#phone-model').inputValue(), '6310', 'and the selector shows it');
+    assert.match(await page.locator('#model-hint').innerText(), /funkcyjny/);
+
+    await page.goto(`${baseUrl}?phone=3310`);
+    await page.waitForFunction(() => window.__arcade !== undefined);
+    assert.equal(await page.locator('#phone').getAttribute('data-model'), '3310', '?phone=3310 wins over the stored choice');
+    await page.goto(`${baseUrl}?phone=nonsense`);
+    await page.waitForFunction(() => window.__arcade !== undefined);
+    assert.equal(await page.locator('#phone').getAttribute('data-model'), '6310', 'an unknown ?phone= value is ignored; the one-off override was not stored');
+    assert.deepEqual(problems, []);
+    await close();
+  });
+
+  test('6310 keys: each one is hit at its own centre, and the painted shapes never overlap each other', async () => {
+    const { page, problems, close } = await open({ viewport: { width: 390, height: 844 }, dpr: 2, skin: '6310' });
+    const hits = await page.evaluate(() =>
+      [...document.querySelectorAll('button[data-key]')].map((button) => {
+        const box = button.getBoundingClientRect();
+        const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+        return { key: button.dataset.key, hit: hit?.closest('button[data-key]')?.dataset.key ?? null };
+      }),
+    );
+    assert.equal(hits.length, 16);
+    for (const { key, hit } of hits) assert.equal(hit, key, `the centre of key ${key} belongs to ${hit}`);
+
+    // A click in the gap between two keys (here: between the scroll keys) presses nothing.
+    const gap = await page.evaluate(() => {
+      const up = document.querySelector('[data-key="up"]').getBoundingClientRect();
+      const down = document.querySelector('[data-key="down"]').getBoundingClientRect();
+      return { x: (up.left + up.right) / 2, y: (up.bottom + down.top) / 2 };
+    });
+    const before = await snap(page);
+    await page.mouse.click(gap.x, gap.y);
+    assert.deepEqual(await snap(page), before, 'the gap between the scroll keys is not a key');
+    assert.deepEqual(problems, []);
+    await close();
+  });
+
+  test('6310: holding a key repeats it, like on the 3310', async () => {
+    const { page, problems, close } = await open({ skin: '6310' });
+    await page.locator('[data-key="2"]').click();
+    await page.locator('[data-key="select"]').click();
+    await until(page, (s) => s.screen === 'play');
+    const minX = (s) => Math.min(...s.state.piece.cells.map((cell) => cell.x));
+    const before = minX(await snap(page));
+    const box = await page.locator('[data-key="4"]').boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await sleep(900);
+    await page.mouse.up();
+    const after = minX(await snap(page));
+    assert.ok(before - after >= 3 || after === 0, `holding key 4 slid the piece to the left wall (${before} -> ${after})`);
+    assert.deepEqual(problems, []);
+    await close();
+  });
+
+  test('6310 touch keys open, play, pause and leave every game', async () => {
+    for (const [digit, game] of [['1', 'snake'], ['2', 'tetris'], ['3', 'wolf-hare']]) {
+      const { page, problems, close } = await open({ touch: true, viewport: { width: 390, height: 844 }, dpr: 3 });
+      await page.locator('#phone-model').selectOption('6310');
+      await page.locator(`[data-key="${digit}"]`).tap();
+      assert.equal((await snap(page)).gameId, game);
+      await page.locator('[data-key="select"]').tap();
+      await until(page, (s) => s.screen === 'play');
+      await page.locator('[data-key="2"]').tap();
+      if (game === 'snake') await until(page, (s) => s.state.direction === 'up');
+      await page.locator('[data-key="select"]').tap();
+      assert.equal((await snap(page)).screen, 'pause');
+      await page.locator('[data-key="back"]').tap();
+      assert.equal((await snap(page)).screen, 'start');
+      await page.locator('[data-key="back"]').tap();
+      assert.equal((await snap(page)).screen, 'menu');
+      assert.deepEqual(problems, [], game);
+      await close();
+    }
   });
 
   test('Snake: moves on its own, turns, ignores reversing, pauses, and is deterministic for a seed', async () => {
@@ -448,19 +573,14 @@ describe('Nokia 3310 arcade (end to end)', { concurrency: 3 }, () => {
     await press(page, 'ArrowDown');
     assert.match(await announced(), /Tetris/);
 
-    const buttons = await page.locator('button[data-key]').evaluateAll((nodes) =>
-      nodes.map((node) => {
-        const box = node.getBoundingClientRect();
-        return { name: node.getAttribute('aria-label'), width: box.width, height: box.height };
-      }),
-    );
+    const buttons = await keySizes(page);
     assert.equal(buttons.length, 16, '12 keypad keys + Navi + C + 2 scroll keys');
     for (const button of buttons) {
       assert.ok(button.name && button.name.length >= 1, 'every key has an accessible name');
       assert.ok(button.width >= 36 && button.height >= 34, `${button.name} is at least 36x34 css px (${button.width.toFixed(0)}x${button.height.toFixed(0)})`);
     }
 
-    await page.keyboard.press('Tab');
+    await tab(page);
     const focused = await page.evaluate(() => {
       const element = document.activeElement;
       return { key: element?.dataset?.key ?? null, outline: getComputedStyle(element).outlineStyle };
@@ -476,6 +596,22 @@ describe('Nokia 3310 arcade (end to end)', { concurrency: 3 }, () => {
     assert.equal(await page.locator('#sound').getAttribute('aria-pressed'), 'false', 'mute is remembered');
     assert.deepEqual(problems, []);
     await close();
+
+    // The 6310 keys are shapes of their own: same names and sizes, and the focus ring follows the shape of the key.
+    const six = await open({ viewport: { width: 390, height: 844 }, dpr: 2, skin: '6310' });
+    const sixButtons = await keySizes(six.page);
+    assert.equal(sixButtons.length, 16);
+    for (const button of sixButtons) {
+      assert.ok(button.name && button.name.length >= 1, '6310: every key has an accessible name');
+      assert.ok(button.width >= 36 && button.height >= 34, `6310: ${button.name} is at least 36x34 css px (${button.width.toFixed(0)}x${button.height.toFixed(0)})`);
+    }
+    assert.ok(sixButtons.some((button) => /funkcyjny/.test(button.name)), '6310: the soft keys are named after what they are');
+    await tab(six.page);
+    const sixFocus = await six.page.evaluate(() => ({ key: document.activeElement.dataset.key, edge: getComputedStyle(document.activeElement).getPropertyValue('--edge').trim() }));
+    assert.equal(sixFocus.key, 'select');
+    assert.equal(sixFocus.edge, '#7cc4ff', '6310: the focused key outlines its own shape');
+    assert.deepEqual(six.problems, []);
+    await six.close();
   });
 
   test('Tab, Enter and Space keep their normal meaning on focused links, while the keyboard still plays', async () => {
@@ -487,7 +623,7 @@ describe('Nokia 3310 arcade (end to end)', { concurrency: 3 }, () => {
       });
     });
 
-    for (let i = 0; i < 40 && !(await page.evaluate(() => document.activeElement?.matches('.fineprint a'))); i += 1) await page.keyboard.press('Tab');
+    for (let i = 0; i < 40 && !(await page.evaluate(() => document.activeElement?.matches('.fineprint a'))); i += 1) await tab(page);
     assert.ok(await page.evaluate(() => document.activeElement?.matches('.fineprint a:focus-visible')), 'Tab reaches the scope.md link');
     const [popup] = await Promise.all([page.waitForEvent('popup'), page.keyboard.press('Enter')]);
     assert.match(popup.url(), /github\.com/, 'Enter follows the link (in a new tab, so the game is not lost)');
@@ -511,8 +647,17 @@ describe('Nokia 3310 arcade (end to end)', { concurrency: 3 }, () => {
       { name: 'landscape-phone', viewport: { width: 667, height: 375 }, dpr: 2, fitsHeight: false },
       { name: 'short-window', viewport: { width: 1280, height: 500 }, dpr: 1, fitsHeight: false },
     ];
-    for (const { name, viewport, dpr, fitsHeight } of cases) {
+    for (const { name, viewport, dpr, fitsHeight, model } of cases.flatMap((entry) =>
+      ['3310', '6310'].map((model) => ({ ...entry, model, name: model === '3310' ? entry.name : `${entry.name}-6310` })),
+    )) {
       const { page, problems, close } = await open({ viewport, dpr });
+      await page.locator('#phone-model').selectOption(model);
+      await page.waitForFunction(() => {
+        const canvas = document.querySelector('#lcd').getBoundingClientRect();
+        const glass = document.querySelector('#lcd-glass').getBoundingClientRect();
+        return canvas.left >= glass.left - 0.5 && canvas.right <= glass.right + 0.5 &&
+          canvas.top >= glass.top - 0.5 && canvas.bottom <= glass.bottom + 0.5;
+      });
       const layout = await page.evaluate(() => {
         const phone = document.querySelector('#phone').getBoundingClientRect();
         const canvas = document.querySelector('#lcd').getBoundingClientRect();

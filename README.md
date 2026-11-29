@@ -1,12 +1,15 @@
 # Nokia 3310 Arcade — Wąż, Tetris, Wilk i Zając
 
-Three games on an 84 × 48 monochrome LCD inside a CSS/SVG replica of a **Nokia 3310** — playable with the keyboard,
+Three games on an 84 × 48 monochrome LCD inside a CSS/SVG phone inspired by a **Nokia 3310 or Nokia 6310** — playable with the keyboard,
 the mouse and touch. An unofficial, educational fan project: all code and pixel art are original, no original assets are used.
 
 **Live:** <https://mifurm.github.io/pjwstk-gra-arcade/> · **Rules and sources:** [scope.md](scope.md) ·
 **Quality review:** [docs/REVIEW.md](docs/REVIEW.md) · **Test report:** [docs/TEST-REPORT.md](docs/TEST-REPORT.md)
 
-![The phone with Wolf & Hare running](docs/img/phone-wolf-play.png)
+<p>
+  <img src="docs/img/phone-wolf-play.png" alt="Wolf &amp; Hare running in the Nokia 3310 skin" height="560">
+  <img src="docs/img/phone-6310-wolf-play.png" alt="The same game in the Nokia 6310 skin" height="560">
+</p>
 
 ## The games
 
@@ -19,6 +22,13 @@ the mouse and touch. An unofficial, educational fan project: all code and pixel 
 Everything with a number — and every place where the sources are silent — is written down in [scope.md](scope.md).
 
 ## Controls
+
+Use **Wygląd telefonu** beside the phone (below it on mobile) to switch between the default 3310 and a **Nokia 6310** body
+(silver, grey earpiece cover with three slits, a wide screen, two soft keys and a pair of oval scroll keys, tilted oval digit
+keys). The choice is remembered, `?phone=6310` picks a skin for one visit only, and switching never touches the running game,
+its options, score or sound. Both skins share the same 84 × 48 framebuffer, so the 6310 is a visual adaptation, not an
+emulation of its display or firmware. On the 6310 the **left soft key** is Navi (select / pause), the **right soft key** is **C**
+(back), the two oval keys scroll, and the green and red handset keys are decoration.
 
 The phone keys are the real thing: the **Navi** key selects / pauses, **C** goes back, the rocker scrolls, and the keypad is
 the game pad (`2 4 6 8` move, as in Snake II). On a computer:
@@ -39,7 +49,8 @@ so the page stays usable with a keyboard or a screen reader. Records and options
 ## How it is built
 
 ```
-index.html · styles.css          the phone: SVG body + HTML keys, all sized in 1/880 of the phone width
+index.html · styles.css          the phone: SVG body + HTML keys, all sized in 1/880 of the phone width (the 6310 skin is
+                                 drawn in the pixels of a reference photo: see the "6310 skin" comment in styles.css)
 src/main.js                      page glue: animation loop, canvas dot-matrix, keyboard/pointer/touch, audio, a11y hooks
 src/phone.js                     the "phone" state machine: menu → start screen → game → pause / game over, records
 src/lcd.js  src/font.js          84 × 48 1-bit framebuffer, 5×7 and 3×5 bitmap fonts (with Polish letters)
@@ -80,10 +91,11 @@ npm run screenshots                     # regenerates docs/img/*.png from the bu
 
 `.github/workflows/deploy.yml` runs on every push to `main`: **unit tests → build → end-to-end tests on the built site → deploy to
 GitHub Pages → the same end-to-end tests against the deployed URL** (after waiting for `version.json` to report the new commit).
-Pull requests run the first three steps only.
+Pull requests run the first three steps only. In parallel, an informational job runs the end-to-end suite in Firefox and WebKit
+(`E2E_BROWSER=firefox|webkit npm run test:e2e`); it reports but never blocks a deployment.
 
 ## Legal
 
-Nokia and 3310 are trademarks of their respective owners; this project is not affiliated with or endorsed by them. No Nokia, Elektronika
-or Nintendo code, graphics or sounds are used. Reference photos used while designing (Wikimedia Commons, CC BY-SA 4.0) are not part of
-the repository.
+Nokia, 3310 and 6310 are trademarks of their respective owners; this project is not affiliated with or endorsed by them. No Nokia, Elektronika
+or Nintendo code, graphics or sounds are used. Reference photos used while designing (Wikimedia Commons, CC BY-SA 3.0 / 4.0 or public
+domain; listed in [scope.md](scope.md)) are not part of the repository.

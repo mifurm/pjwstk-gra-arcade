@@ -19,7 +19,7 @@ BASE_URL=https://mifurm.github.io/pjwstk-gra-arcade/ npm run test:e2e   # the sa
 | Unit — Tetris (`tests/tetris.test.js`) | 38 | pass | gravity table, lock delay and its 15 resets, SRS kicks, 7-bag, scoring, levels, 4 × 80 ms clear animation, game over, frame-size independence, strict rendering including 7-digit scores, 9 000-operation fuzz |
 | Unit — Wolf & Hare (`tests/wolf-hare.test.js`) | 33 | pass | 5-position eggs, catch / miss, 1 vs 0.5 penalty with the hare, resets at 200 / 500, game A inactive-chute table, 999 lap, tempo properties, fairness of spawning, frame-size independence, 12 000-operation fuzz |
 | **Unit total** | **123** | **pass** | 0.4 s |
-| End-to-end (Playwright / Chromium) on the built `dist/` | 15 | pass | see section 2 |
+| End-to-end (Playwright / Chromium) on the built `dist/` | 20 | pass | see section 2 |
 
 The game authors also ran **mutation experiments** against their own tests (hand-made faults in the rules: 72 for Snake, 44 for
 Tetris, about 44 for Wolf & Hare). Every mutant was caught; the experiments exposed two real bugs (below).
@@ -37,12 +37,18 @@ Tetris, about 44 for Wolf & Hare). Every mutant was caught; the experiments expo
 9. Wolf & Hare: wolf positions follow the keys `1 3 7 9 / 4 6 / 2 8`; a bot catches ≥ 8 eggs; idling ends the game after three misses; replay starts fresh.
 10. Wolf & Hare: game B uses all four chutes.
 11. The game pauses by itself when the tab is hidden.
-12. Accessibility: live-region announcements, 16 labelled keys of at least 36 × 34 px on a phone, visible focus ring, sound toggle remembered.
+12. Accessibility: live-region announcements, 16 labelled keys of at least 36 × 34 px on a phone (both skins), visible focus ring (in the 6310 skin the focused key outlines its own shape), sound toggle remembered.
 13. Tab / Enter keep their normal meaning on a focused link (it opens in a new tab) while the keyboard still drives the phone afterwards.
-14. Responsive: phone, small phone, laptop, desktop (whole phone fits) and landscape phone / short window (usable size, no clipped LCD, every key ≥ 24 × 24 px).
+14. Responsive: phone, small phone, laptop, desktop (whole phone fits) and landscape phone / short window (usable size, no clipped LCD, every key ≥ 24 × 24 px) — in both skins.
 15. Fuzz: 1 500 random key events in each game with 4× speed produce no error.
+16. Phone skins: switching between the 3310 and the 6310 keeps a paused game and its framebuffer; the selector never sends keys to the game.
+17. The chosen skin survives a reload, `?phone=` overrides it for one visit only, and an unknown value is ignored.
+18. 6310 keys: every key is hit at its own centre (the painted shapes never overlap) and the gap between the scroll keys is not a key.
+19. 6310: holding a key repeats it (Tetris slides to the wall).
+20. 6310: touch taps open, play, pause and leave every game.
 
-Run locally against `dist/`: **15 / 15 passed in about 14 s** (3 tests in parallel).
+Run locally against `dist/`: **20 / 20 passed in about 14 s** (3 tests in parallel). The skin scenarios also pass in WebKit
+(`E2E_BROWSER=webkit`).
 
 ## 3. Defects found and fixed in this cycle
 

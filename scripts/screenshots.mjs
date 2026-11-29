@@ -134,6 +134,9 @@ for (const [mode, keys] of [['a', []], ['b', ['ArrowDown', 'ArrowRight', 'ArrowU
     await until(page, (s) => s.state.hare, 60000);
     await lcd(page, 'lcd-wolf-a-hare');
     await phone(page, 'phone-wolf-play');
+    await page.locator('#phone-model').selectOption('6310');
+    await phone(page, 'phone-6310-wolf-play');
+    await page.locator('#phone-model').selectOption('3310');
     await page.evaluate(() => clearInterval(window.__bot));
     await until(page, (s) => s.state.penalty > 0, 60000);
     await lcd(page, 'lcd-wolf-a-penalty');

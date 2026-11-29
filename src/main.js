@@ -95,6 +95,39 @@ const phone = createPhone({ games: GAMES, storage, seed });
 const lcd = createLcd();
 const view = createLcdView(canvas, lcd);
 
+// ---- phone skin: the same keys and screen in a Nokia 3310 or a Nokia 6310 body -------------------------------
+// The inline script in index.html restores the stored skin before the first paint (and honours `?phone=6310` for
+// one visit); here the accessible names follow the skin and a change made with the selector is remembered.
+const SKINS = {
+  3310: {
+    label: 'Telefon w stylu Nokia 3310',
+    keys: { select: 'Klawisz Navi: wybierz, pauza', back: 'Klawisz C: wstecz, pauza' },
+  },
+  6310: {
+    label: 'Telefon w stylu Nokia 6310',
+    keys: { select: 'Lewy klawisz funkcyjny: wybierz, pauza', back: 'Prawy klawisz funkcyjny: wstecz, pauza' },
+  },
+};
+
+const skinSelect = document.querySelector('#phone-model');
+const phoneElement = document.querySelector('#phone');
+
+function showSkin(model) {
+  const skin = SKINS[model];
+  skinSelect.value = model;
+  phoneElement.dataset.model = model;
+  phoneElement.setAttribute('aria-label', skin.label);
+  for (const [key, label] of Object.entries(skin.keys)) {
+    phoneElement.querySelector(`[data-key="${key}"]`).setAttribute('aria-label', label);
+  }
+}
+
+showSkin(phoneElement.dataset.model);
+skinSelect.addEventListener('change', () => {
+  showSkin(skinSelect.value);
+  storage.setString('phone', skinSelect.value);
+});
+
 let lastAnnouncement = -1;
 let lastLabel = '';
 let lastHelp = '';

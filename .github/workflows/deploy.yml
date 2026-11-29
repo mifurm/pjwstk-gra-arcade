@@ -41,6 +41,28 @@ jobs:
         with:
           path: dist
 
+  # Informational: the same end-to-end suite in the other browser engines. It runs in parallel and never blocks a deployment.
+  cross-browser:
+    name: e2e in ${{ matrix.browser }} (informational)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: npm run test:e2e
+        env:
+          E2E_BROWSER: ${{ matrix.browser }}
+
   deploy:
     name: Deploy to GitHub Pages
     if: github.event_name != 'pull_request'

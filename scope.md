@@ -13,6 +13,11 @@ niezgodnie z oryginałem (ściany w Wężu, układ planszy w „Wilku i Zającu�
   bitmapowych 5×7 i 3×5 (z polskimi znakami). Żadnego antyaliasingu, żadnego `fillText`.
 - **Telefon:** gry działają *wewnątrz* telefonu wzorowanego na Nokia 3310: klawisz Navi, klawisz C, klawisz przewijania ∧∨
   i klawiatura 1–9, *, 0, #. Menu „Gry” jest rysowane na ekranie LCD, tak jak w telefonie.
+  Przełącznik „Wygląd telefonu” udostępnia także obudowę wzorowaną na Nokia 6310 (srebrna, z szarą osłoną głośnika, szerokim
+  ekranem, dwoma klawiszami funkcyjnymi, dwoma owalnymi klawiszami przewijania i pochylonymi, owalnymi klawiszami cyfr).
+  Lewy klawisz funkcyjny zastępuje Navi, prawy – klawisz C, a owalne klawisze – przewijanie ∧∨; zielona i czerwona słuchawka
+  są tylko ozdobą. Zmiana wyglądu nie resetuje gry, wybór jest zapamiętywany, a `?phone=6310` wybiera wygląd na jedną wizytę.
+  To alternatywna wizualizacja z tym samym LCD 84 × 48, nie emulacja ekranu ani oprogramowania oryginalnej 6310.
 - **Przepływ:** Menu „Gry” → ekran startowy gry (Nowa gra, opcje, rekord) → gra → pauza / koniec gry (wynik i rekord).
 - **Klawisze** (nazwy klawiszy telefonu; klawiatura komputera jest do nich mapowana):
 
@@ -146,3 +151,6 @@ niezgodnie z oryginałem (ściany w Wężu, układ planszy w „Wilku i Zającu�
 - HandWiki, „Nokia 3310” oraz instrukcja Nokia 3310 (klawisz Navi, C, przewijanie; ekran 84 × 48).
 - Zdjęcia poglądowe z Wikimedia Commons (CC BY-SA 4.0): *Nokia 3310 – Front.jpg*, *Nu Pogodi! Game Handheld (Front).png* —
   użyte wyłącznie jako odniesienie do układu, nie są częścią projektu.
+- Zdjęcia poglądowe Nokii 6310i z Wikimedia Commons (CC BY-SA 3.0 lub domena publiczna): *Nokia 6310i.jpg*, *Nokia6310i.JPG*,
+  *N6310i gross.jpg* — użyte wyłącznie jako odniesienie do proporcji i układu klawiszy; grafika telefonu jest narysowana od zera
+  i żadne zdjęcie nie jest częścią projektu.
