@@ -2,9 +2,10 @@
 
 Every game lives in `src/games/<id>.js` and is driven by the phone shell (`src/phone.js`). The shell owns menus,
 pause, game-over screens, records, sound and timing; a game only simulates and draws itself.
-`src/games/index.js` registers the same ten games for all twelve handset skins. Its order defines menu shortcuts
+`src/games/index.js` registers the same ten games for all fourteen handset skins. Its order defines menu shortcuts
 `1`–`9`, then `0` for game 10. The LCD menu scrolls three rows at a time and fits long numbered labels to the small font.
 Phone profiles and backlight palettes live in `src/skins.js`; games must not depend on the selected handset.
+Profiles can name a shared static `artwork` chassis: the 6310i reuses the 6310 geometry, with its own colour theme and palette.
 Changing models preserves the same canvas, buttons, framebuffer and game instance.
 
 ```js

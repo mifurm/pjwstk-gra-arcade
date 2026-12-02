@@ -64,11 +64,11 @@ body {
 
 .art-classic,
 .art-6310,
-.phone[data-model='6310'] .art-3310 {
+.phone:is([data-model='6310'], [data-model='6310i']) .art-3310 {
   display: none;
 }
 
-.phone[data-model='6310'] .art-6310 {
+.phone:is([data-model='6310'], [data-model='6310i']) .art-6310 {
   display: block;
 }
 
@@ -201,7 +201,7 @@ body {
 .phone[data-model='3310'] .lcd-glass { left: calc(205.6 * var(--q)); top: calc(828.4 * var(--q)); width: calc(871.9 * var(--q)); height: calc(617.2 * var(--q)); }
 
 
-/* ---- the 6310 skin ----
+/* ---- the shared 6310 / 6310i chassis ----
    Its art is drawn in the pixels of a reference photo; --p is the size of one such pixel. Every key box is placed by
    its centre (--kx, --ky), size (--kw, --kh) and tilt (--kr), all in those pixels. The key faces are SVG shapes inside
    the buttons, so only the painted shape of a key reacts to the pointer and keys can nest between each other. */
@@ -227,7 +227,7 @@ body {
   stroke-width: var(--edge-w, 1.4);
 }
 
-.phone[data-model='6310'] {
+.phone:is([data-model='6310'], [data-model='6310i']) {
   --p: calc(2.877 * var(--u));
   --ox: calc(-132.5 * var(--u));
   --oy: calc(11.4 * var(--u));
@@ -236,7 +236,7 @@ body {
   aspect-ratio: 880 / 2280;
 }
 
-.phone[data-model='6310'] .lcd-glass {
+.phone:is([data-model='6310'], [data-model='6310i']) .lcd-glass {
   top: calc(636 * var(--u));
   left: calc(145 * var(--u));
   width: calc(590 * var(--u));
@@ -248,7 +248,7 @@ body {
     inset 0 calc(5 * var(--u)) calc(10 * var(--u)) rgb(0 0 0 / 35%);
 }
 
-.phone[data-model='6310'] .lcd-glass::after {
+.phone:is([data-model='6310'], [data-model='6310i']) .lcd-glass::after {
   position: absolute;
   inset: 0;
   background: linear-gradient(118deg, rgb(255 255 255 / 20%) 0 20%, transparent 38%);
@@ -256,7 +256,7 @@ body {
   pointer-events: none;
 }
 
-.phone[data-model='6310'] .rocker {
+.phone:is([data-model='6310'], [data-model='6310i']) .rocker {
   inset: 0;
   width: auto;
   height: auto;
@@ -267,7 +267,7 @@ body {
   rotate: 0deg;
 }
 
-.phone[data-model='6310'] .key {
+.phone:is([data-model='6310'], [data-model='6310i']) .key {
   position: absolute;
   top: calc(var(--oy) + (var(--ky) - var(--kh) / 2) * var(--p));
   left: calc(var(--ox) + (var(--kx) - var(--kw) / 2) * var(--p));
@@ -280,48 +280,48 @@ body {
   rotate: calc(var(--kr, 0) * 1deg);
 }
 
-.phone[data-model='6310'] .key:focus-visible {
+.phone:is([data-model='6310'], [data-model='6310i']) .key:focus-visible {
   --edge: #7cc4ff;
   --edge-w: 3;
   outline: none;
 }
 
-.phone[data-model='6310'] .key.is-down {
+.phone:is([data-model='6310'], [data-model='6310i']) .key.is-down {
   translate: 0 calc(1.6 * var(--p));
   filter: brightness(0.88);
 }
 
-.phone[data-model='6310'] .face {
+.phone:is([data-model='6310'], [data-model='6310i']) .face {
   display: block;
   filter: drop-shadow(0 calc(1.5 * var(--p)) calc(1.2 * var(--p)) rgb(0 0 0 / 45%));
 }
 
-.phone[data-model='6310'] .face .hit {
+.phone:is([data-model='6310'], [data-model='6310i']) .face .hit {
   pointer-events: visiblePainted;
 }
 
-.phone[data-model='6310'] .face.mirror {
+.phone:is([data-model='6310'], [data-model='6310i']) .face.mirror {
   transform: scaleX(-1);
 }
 
-.phone[data-model='6310'] .navi i,
-.phone[data-model='6310'] .key-c span,
-.phone[data-model='6310'] .rocker .key span {
+.phone:is([data-model='6310'], [data-model='6310i']) .navi i,
+.phone:is([data-model='6310'], [data-model='6310i']) .key-c span,
+.phone:is([data-model='6310'], [data-model='6310i']) .rocker .key span {
   display: none;
 }
 
-.phone[data-model='6310'] .digit {
+.phone:is([data-model='6310'], [data-model='6310i']) .digit {
   gap: calc(3 * var(--p));
   padding-left: calc(max(var(--nudge, 0), 0) * 2 * var(--p));
   padding-right: calc(max(-1 * var(--nudge, 0), 0) * 2 * var(--p));
 }
 
-.phone[data-model='6310'] .digit.right {
+.phone:is([data-model='6310'], [data-model='6310i']) .digit.right {
   flex-direction: row-reverse;
 }
 
-.phone[data-model='6310'] .digit b,
-.phone[data-model='6310'] .digit small {
+.phone:is([data-model='6310'], [data-model='6310i']) .digit b,
+.phone:is([data-model='6310'], [data-model='6310i']) .digit small {
   position: relative;
   z-index: 1;
   align-self: center;
@@ -329,52 +329,64 @@ body {
   letter-spacing: 0;
 }
 
-.phone[data-model='6310'] .digit b {
+.phone:is([data-model='6310'], [data-model='6310i']) .digit b {
   color: #dde3ea;
   font: 700 calc(15 * var(--p)) / 1 'Helvetica Neue', Arial, sans-serif;
 }
 
-.phone[data-model='6310'] .digit small {
+.phone:is([data-model='6310'], [data-model='6310i']) .digit small {
   color: #b2bcc7;
   font: 500 calc(11.5 * var(--p)) / 1 'Helvetica Neue', Arial, sans-serif;
 }
 
-.phone[data-model='6310'] .digit .star {
+.phone:is([data-model='6310'], [data-model='6310i']) .digit .star {
   margin-top: calc(3 * var(--p));
   font-size: calc(18 * var(--p));
 }
 
-.phone[data-model='6310'] .digit .mail {
+.phone:is([data-model='6310'], [data-model='6310i']) .digit .mail {
   letter-spacing: -0.14em;
 }
 
-.phone[data-model='6310'] .digit .shift {
+.phone:is([data-model='6310'], [data-model='6310i']) .digit .shift {
   font-size: 0;
 }
 
-.phone[data-model='6310'] .digit .shift::after {
+.phone:is([data-model='6310'], [data-model='6310i']) .digit .shift::after {
   content: '⇧';
   font-size: calc(13 * var(--p));
 }
 
-.phone[data-model='6310'] [data-key='select'] { --kx: 135; --ky: 432; --kw: 72; --kh: 56; }
-.phone[data-model='6310'] [data-key='back'] { --kx: 263; --ky: 432; --kw: 72; --kh: 56; }
-.phone[data-model='6310'] [data-key='up'] { --kx: 199; --ky: 451; --kw: 106; --kh: 38; }
-.phone[data-model='6310'] [data-key='down'] { --kx: 199; --ky: 498.5; --kw: 106; --kh: 41; }
-.phone[data-model='6310'] [data-key='1'] { --kx: 109.1; --ky: 549.9; --kw: 83; --kh: 36; --kr: 32.3; --nudge: 4; }
-.phone[data-model='6310'] [data-key='2'] { --kx: 199; --ky: 573.5; --kw: 92; --kh: 37; }
-.phone[data-model='6310'] [data-key='3'] { --kx: 288.9; --ky: 549.9; --kw: 83; --kh: 36; --kr: -32.3; --nudge: -4; }
-.phone[data-model='6310'] [data-key='4'] { --kx: 111.7; --ky: 596.3; --kw: 80; --kh: 34; --kr: 30.6; --nudge: 4; }
-.phone[data-model='6310'] [data-key='5'] { --kx: 199; --ky: 617.5; --kw: 90; --kh: 37; }
-.phone[data-model='6310'] [data-key='6'] { --kx: 286.3; --ky: 596.3; --kw: 80; --kh: 34; --kr: -30.6; --nudge: -4; }
-.phone[data-model='6310'] [data-key='7'] { --kx: 115.6; --ky: 641.6; --kw: 75; --kh: 33; --kr: 28.5; --nudge: 3; }
-.phone[data-model='6310'] [data-key='8'] { --kx: 199; --ky: 660.5; --kw: 86; --kh: 37; }
-.phone[data-model='6310'] [data-key='9'] { --kx: 282.4; --ky: 641.6; --kw: 75; --kh: 33; --kr: -28.5; --nudge: -3; }
-.phone[data-model='6310'] [data-key='*'] { --kx: 119.8; --ky: 684.9; --kw: 71; --kh: 33; --kr: 28.7; --nudge: 3; }
-.phone[data-model='6310'] [data-key='0'] { --kx: 199; --ky: 703; --kw: 82; --kh: 37; }
-.phone[data-model='6310'] [data-key='#'] { --kx: 278.2; --ky: 684.9; --kw: 71; --kh: 33; --kr: -28.7; --nudge: -3; }
+.phone:is([data-model='6310'], [data-model='6310i']) [data-key='select'] { --kx: 135; --ky: 432; --kw: 72; --kh: 56; }
+.phone:is([data-model='6310'], [data-model='6310i']) [data-key='back'] { --kx: 263; --ky: 432; --kw: 72; --kh: 56; }
+.phone:is([data-model='6310'], [data-model='6310i']) [data-key='up'] { --kx: 199; --ky: 451; --kw: 106; --kh: 38; }
+.phone:is([data-model='6310'], [data-model='6310i']) [data-key='down'] { --kx: 199; --ky: 498.5; --kw: 106; --kh: 41; }
+.phone:is([data-model='6310'], [data-model='6310i']) [data-key='1'] { --kx: 109.1; --ky: 549.9; --kw: 83; --kh: 36; --kr: 32.3; --nudge: 4; }
+.phone:is([data-model='6310'], [data-model='6310i']) [data-key='2'] { --kx: 199; --ky: 573.5; --kw: 92; --kh: 37; }
+.phone:is([data-model='6310'], [data-model='6310i']) [data-key='3'] { --kx: 288.9; --ky: 549.9; --kw: 83; --kh: 36; --kr: -32.3; --nudge: -4; }
+.phone:is([data-model='6310'], [data-model='6310i']) [data-key='4'] { --kx: 111.7; --ky: 596.3; --kw: 80; --kh: 34; --kr: 30.6; --nudge: 4; }
+.phone:is([data-model='6310'], [data-model='6310i']) [data-key='5'] { --kx: 199; --ky: 617.5; --kw: 90; --kh: 37; }
+.phone:is([data-model='6310'], [data-model='6310i']) [data-key='6'] { --kx: 286.3; --ky: 596.3; --kw: 80; --kh: 34; --kr: -30.6; --nudge: -4; }
+.phone:is([data-model='6310'], [data-model='6310i']) [data-key='7'] { --kx: 115.6; --ky: 641.6; --kw: 75; --kh: 33; --kr: 28.5; --nudge: 3; }
+.phone:is([data-model='6310'], [data-model='6310i']) [data-key='8'] { --kx: 199; --ky: 660.5; --kw: 86; --kh: 37; }
+.phone:is([data-model='6310'], [data-model='6310i']) [data-key='9'] { --kx: 282.4; --ky: 641.6; --kw: 75; --kh: 33; --kr: -28.5; --nudge: -3; }
+.phone:is([data-model='6310'], [data-model='6310i']) [data-key='*'] { --kx: 119.8; --ky: 684.9; --kw: 71; --kh: 33; --kr: 28.7; --nudge: 3; }
+.phone:is([data-model='6310'], [data-model='6310i']) [data-key='0'] { --kx: 199; --ky: 703; --kw: 82; --kh: 37; }
+.phone:is([data-model='6310'], [data-model='6310i']) [data-key='#'] { --kx: 278.2; --ky: 684.9; --kw: 71; --kh: 33; --kr: -28.7; --nudge: -3; }
 
-/* ---- 1998-2002 collection: original front views in 300-unit coordinates (src/skins.js) ---- */
+.phone[data-model='6310i'] .lcd-glass {
+  background: radial-gradient(120% 100% at 50% 40%, #b4d2da, #a4c7d0 70%, #84a8b4);
+}
+
+.phone[data-model='6310i'] #n6-shell stop:nth-child(1) { stop-color: #555048; }
+.phone[data-model='6310i'] #n6-shell stop:nth-child(2) { stop-color: #d8cbb1; }
+.phone[data-model='6310i'] #n6-shell stop:nth-child(3) { stop-color: #b4a58c; }
+.phone[data-model='6310i'] #n6-shell stop:nth-child(4) { stop-color: #9f927a; }
+.phone[data-model='6310i'] #n6-shell stop:nth-child(5) { stop-color: #b9aa90; }
+.phone[data-model='6310i'] #n6-shell stop:nth-child(6) { stop-color: #d0c3a9; }
+.phone[data-model='6310i'] #n6-shell stop:nth-child(7) { stop-color: #4f4b43; }
+
+/* ---- 1996-2002 collection: original front views in 300-unit coordinates (src/skins.js) ---- */
 .phone[data-artwork='classic'] {
   --r: calc(100cqw / 300);
   width: min(calc(100vw - 24px), max(260px, calc((100vh - 24px) * var(--retro-ratio))), 400px);
@@ -647,7 +659,7 @@ body {
    keys are unusably small: keep it at a usable size and let the page scroll instead. */
 @media (max-height: 580px) and (orientation: landscape) {
   .phone,
-  .phone[data-model='6310'],
+  .phone:is([data-model='6310'], [data-model='6310i']),
   .phone[data-artwork='classic'] {
     width: 280px;
   }

@@ -215,6 +215,35 @@ export const PHONE_SKINS = [
       keys: { ...grid(465, 51, { h: 40, shape: 'trapezoid', tilt: 12, curve: 7 }), ...softKeys(332, { w: 78, h: 50, scrollY: 348, scrollH: 40 }) },
     },
   },
+  {
+    id: '8110', year: 1996, detail: 'Czarny „banan” znany z filmu Matrix: antena, zielony ekran i wysunięta osłona.',
+    controls: 'soft',
+    hint: 'Lewy klawisz wybiera i pauzuje, prawy cofa, strzałki przewijają. Osłona pozostaje otwarta, aby odsłonić klawiaturę.',
+    lcd: 'green',
+    design: {
+      height: 930, bodyColors: ['#626661', '#303733', '#131b18'], keyColors: ['#787d70', '#414b40', '#252e26'], ink: '#e1e4c4',
+      body: 'M61 98Q150 77 239 98Q264 107 267 140L272 700Q262 812 267 898Q268 919 247 924H53Q32 919 33 898Q38 812 28 700L33 140Q36 107 61 98Z',
+      panel: 'M42 195Q43 149 81 140Q150 123 219 140Q257 149 258 195L261 385Q150 407 39 385Z',
+      panelColors: ['#6b7064', '#3e493b', '#252f27'], glass: [47, 228, 206, 153, 17], brand: brand(212, '#e3e3cd', 16),
+      before: antenna(232, 4, 117),
+      details: `<path d="M37 118Q150 94 263 118M38 718Q150 742 262 718" fill="none" stroke="#a9aca1" stroke-opacity=".5" stroke-width="2"/>
+        <g fill="#17231c"><circle cx="136" cy="158" r="2"/><circle cx="150" cy="158" r="2"/><circle cx="164" cy="158" r="2"/>
+        <circle cx="136" cy="168" r="2"/><circle cx="150" cy="168" r="2"/><circle cx="164" cy="168" r="2"/></g>
+        <path d="M42 194Q150 168 258 194" fill="none" stroke="#9ba08d" stroke-opacity=".4" stroke-width="2"/>
+        ${calls(486)}
+        <path d="M37 518L39 717m224 -199 -2 199" stroke="#939b87" stroke-opacity=".6" stroke-width="3"/>
+        <path d="M36 731Q150 752 264 731Q255 820 263 900Q264 916 246 919H54Q36 916 37 900Q45 820 36 731Z" fill="url(#retro-shell)" stroke="#101c15" stroke-width="2"/>
+        <path d="M42 742Q70 761 78 807M258 742Q230 761 222 807M45 905Q150 924 255 905" fill="none" stroke="#89917f" stroke-opacity=".35" stroke-width="2"/>
+        <g fill="#263328"><circle cx="138" cy="765" r="2"/><circle cx="150" cy="765" r="2"/><circle cx="162" cy="765" r="2"/></g>
+        <g fill="#101b15"><circle cx="136" cy="896" r="2"/><circle cx="150" cy="896" r="2"/><circle cx="164" cy="896" r="2"/></g>`,
+      keys: { ...grid(529, 47, { h: 40, shape: 'pill' }), ...softKeys(404, { x: 35, w: 73, h: 43, scrollY: 410, scrollH: 40 }) },
+    },
+  },
+  {
+    id: '6310i', year: 2002, artwork: '6310',
+    detail: 'Nokia 6310i: złoto-grafitowa obudowa Mistral Beige, jasne napisy klawiszy i niebieskie podświetlenie.',
+    controls: 'soft', hint: SOFT_HINT, lcd: 'ice',
+  },
 ];
 
 const CAP_SHAPES = {

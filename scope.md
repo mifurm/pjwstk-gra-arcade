@@ -1,6 +1,6 @@
-# Nokia Arcade — 12 telefonów i 10 gier
+# Nokia Arcade — 14 telefonów i 10 gier
 
-Lista 10 gier na wszystkich 12 telefonach: **Wąż**, **Tetris**, **Wilk i Zając**, **Space Impact**, **Breakout**, **Pong**,
+Lista 10 gier na wszystkich 14 telefonach: **Wąż**, **Tetris**, **Wilk i Zając**, **Space Impact**, **Breakout**, **Pong**,
 **Wyścigi**, **Pary**, **Saper**, **Sokoban**. To wybór gier dobrze pasujących do małego LCD i klawiatury numerycznej,
 nie lista gier fabrycznych ani historyczny ranking.
 
@@ -15,19 +15,22 @@ niezgodnie z oryginałem (ściany w Wężu, układ planszy w „Wilku i Zającu�
   bitmapowych 5×7 i 3×5 (z polskimi znakami). Żadnego antyaliasingu, żadnego `fillText`.
 - **Telefon:** gry działają *wewnątrz* telefonu wzorowanego na Nokia 3310: klawisz Navi, klawisz C, klawisz przewijania ∧∨
   i klawiatura 1–9, *, 0, #. Menu „Gry” jest rysowane na ekranie LCD, tak jak w telefonie.
-  Przełącznik „Wygląd telefonu” udostępnia **12 modeli z lat 1998–2002**: 3310, 6310, 5110, 6110, 3210, 7110, 8210, 8850,
-  6210, 8250, 8310 i 6510. Oryginalna grafika 3310 i 6310 pozostaje bez zmian; dodatkowe modele mają własne obrysy,
-  detale i geometrię klawiszy, opisane w `src/skins.js` w układzie o szerokości 300 jednostek.
+  Przełącznik „Wygląd telefonu” udostępnia **14 modeli z lat 1996–2002**: 3310, 6310, 5110, 6110, 3210, 7110, 8210, 8850,
+  6210, 8250, 8310, 6510, 8110 i 6310i. Oryginalna grafika 3310 i 6310 pozostaje bez zmian; dodatkowe modele mają własne obrysy,
+  detale i geometrię klawiszy, opisane w `src/skins.js` w układzie o szerokości 300 jednostek. 6310i współdzieli geometrię
+  6310, ale ma odrębny identyfikator, złoto-grafitową kolorystykę Mistral Beige i niebieskie podświetlenie.
   Na 3310/5110/3210 są Navi i C; w pozostałych modelach lewy klawisz funkcyjny zastępuje Navi, prawy – C.
-  Górna i dolna połowa rolki 7110 przewijają jak ∧∨. Słuchawki i przyciski zasilania są ozdobą, osłony 7110/8850
+  Górna i dolna połowa rolki 7110 przewijają jak ∧∨. Słuchawki i przyciski zasilania są ozdobą, osłony 7110/8850/8110
   pozostają otwarte. Każdy model korzysta z tych samych **16 przycisków HTML**.
   Zmiana wyglądu nie resetuje gry, wyniku, opcji, pauzy ani dźwięku. Wybór jest zapamiętywany; `?phone=<model>` wybiera wygląd
   na jedną wizytę, nie nadpisując preferencji. Nieznane wartości są ignorowane (bez prawidłowej preferencji wraca 3310).
   Wszystkie modele pokazują ten sam LCD **84 × 48**, niezależnie od oryginalnej rozdzielczości. Palety: zielona (3310, 6310,
-  5110, 6110, 3210, 7110, 6210), szara (8210, 8850, 8310), niebieska (8250), lodowoniebieska (6510).
+  5110, 6110, 3210, 7110, 6210, 8110), szara (8210, 8850, 8310), niebieska (8250), lodowoniebieska (6510, 6310i).
   To wizualne adaptacje, nie emulatory oprogramowania, podświetlenia ani fizycznej wielkości telefonów.
   Nowe modele zachowują szerokość min. **260 px**, jeśli pozwala na to szerokość okna; na krótkich ekranach strona przewija
   się zamiast pomniejszać klawisze i LCD. W krótkim oknie poziomym wszystkie telefony mają szerokość **280 px**.
+  „Telefon z Matrixa” to **8110 z 1996**, nie 7110: rekwizyt filmowy miał przerobioną, samoczynnie wysuwaną osłonę.
+  Wersja sklepowa 8110 miała ręczny slider; animacja mechanizmu i zasoby z filmu są poza zakresem.
 - **Przepływ:** Menu „Gry” → ekran startowy gry (Nowa gra, opcje, rekord) → gra → pauza / koniec gry (wynik i rekord).
 - **Klawisze** (nazwy klawiszy telefonu; klawiatura komputera jest do nich mapowana):
 
@@ -261,5 +264,10 @@ Pięć własnych, ręcznie zaprojektowanych łamigłówek, nie kopie poziomów z
   [8250](https://en.wikipedia.org/wiki/Nokia_8250), [8310](https://en.wikipedia.org/wiki/Nokia_8310),
   [6510](https://en.wikipedia.org/wiki/Nokia_6510) — opisy i fotografie referencyjne na stronach Wikipedii/Wikimedia Commons.
   6110 zapowiedziano w grudniu 1997, ale trafił do sprzedaży w 1998 (rok podawany w selektorze).
-  Grafiki dziesięciu dodatkowych telefonów są własnymi interpretacjami wektorowymi, nie odrysowanymi zdjęciami.
+  Grafiki dodatkowych telefonów są własnymi interpretacjami wektorowymi, nie odrysowanymi zdjęciami.
   Zdjęcia nie są dołączone do aplikacji; wybór kolorów obudów i palety LCD służą czytelności oraz rozróżnianiu modeli.
+- [Mobile Phone Museum — Nokia 8110](https://www.mobilephonemuseum.com/phone-detail/nokia-8110): rok 1996, wygięta obudowa,
+  slider oraz rozróżnienie telefonu sklepowego i zmodyfikowanego rekwizytu z filmu *Matrix*. Zdjęcia muzealne służyły wyłącznie
+  jako odniesienie do kształtu, nie są częścią aplikacji.
+- [Nokia 6310i](https://en.wikipedia.org/wiki/Nokia_6310i): model z 2002, niebieskie podświetlenie i obudowa blisko spokrewniona
+  z 6310. Wariant Mistral Beige jest przedstawiony na zdjęciu referencyjnym *Nokia 6310i.jpg* z Wikimedia Commons.

@@ -221,9 +221,9 @@ describe('Nokia 3310 arcade (end to end)', { concurrency: 3 }, () => {
     await touch.close();
   });
 
-  test('switching all twelve phone skins preserves the paused game, controls, options, score and framebuffer', async () => {
+  test('switching all fourteen phone skins preserves the paused game, controls, options, score and framebuffer', async () => {
     const { page, problems, close } = await open();
-    assert.equal(await page.locator('#phone-model option').count(), 12);
+    assert.equal(await page.locator('#phone-model option').count(), 14);
     assert.deepEqual(await page.locator('#phone-model option').evaluateAll((options) => options.map((option) => option.value)), PHONE_SKINS.map((skin) => skin.id));
     assert.equal(await page.locator('#phone').getAttribute('data-model'), '3310');
     await press(page, '2');
@@ -245,7 +245,7 @@ describe('Nokia 3310 arcade (end to end)', { concurrency: 3 }, () => {
       assert.equal(await page.locator('#phone').getAttribute('aria-label'), `Telefon w stylu Nokia ${skin.id}`);
       assert.equal(await page.locator('#model-name').innerText(), `Nokia ${skin.id}`);
       assert.match(await page.locator('#model-detail').innerText(), new RegExp(String(skin.year)));
-      const art = skin.design ? '.art-classic' : `.art-${skin.id}`;
+      const art = skin.design ? '.art-classic' : `.art-${skin.artwork ?? skin.id}`;
       assert.equal(await page.locator(art).isVisible(), true);
       for (const other of ['.art-3310', '.art-6310', ...(skin.design ? [] : ['.art-classic'])]) {
         if (other !== art && await page.locator(other).count()) assert.equal(await page.locator(other).isVisible(), false);
@@ -264,23 +264,26 @@ describe('Nokia 3310 arcade (end to end)', { concurrency: 3 }, () => {
     await close();
   });
 
-  test('all ten additional models persist after reload; URL overrides and invalid preferences remain safe', async () => {
+  test('additional models persist after reload; 6310i URL overrides and invalid preferences remain safe', async () => {
     const { page, problems, close } = await open();
-    for (const skin of PHONE_SKINS.filter((entry) => entry.design)) {
+    for (const skin of PHONE_SKINS.slice(2)) {
       await page.locator('#phone-model').selectOption(skin.id);
       await page.reload();
       await page.waitForFunction(() => window.__arcade !== undefined);
       assert.equal(await page.locator('#phone').getAttribute('data-model'), skin.id);
       assert.equal(await page.locator('#phone-model').inputValue(), skin.id);
-      assert.equal(await page.locator('.art-classic').isVisible(), true);
+      assert.equal(await page.locator(skin.design ? '.art-classic' : `.art-${skin.artwork ?? skin.id}`).isVisible(), true);
     }
-    await page.goto(`${baseUrl}?phone=7110`);
+    await page.locator('#phone-model').selectOption('8110');
+    await page.goto(`${baseUrl}?phone=6310i`);
     await page.waitForFunction(() => window.__arcade !== undefined);
-    assert.equal(await page.locator('#phone').getAttribute('data-model'), '7110');
-    assert.match(await page.locator('#model-hint').innerText(), /rolki/);
+    assert.equal(await page.locator('#phone').getAttribute('data-model'), '6310i');
+    assert.equal(await page.locator('.art-6310').isVisible(), true);
+    assert.match(await page.locator('#model-detail').innerText(), /niebieskie/);
     await page.goto(`${baseUrl}?phone=not-a-phone`);
     await page.waitForFunction(() => window.__arcade !== undefined);
-    assert.equal(await page.locator('#phone').getAttribute('data-model'), '6510', 'a one-off override never replaces the saved phone');
+    assert.equal(await page.locator('#phone').getAttribute('data-model'), '8110', 'the 6310i override never replaces the saved Matrix phone');
+    assert.match(await page.locator('#model-detail').innerText(), /Matrix/);
     await page.evaluate(() => localStorage.setItem('arcade3310:phone', '__proto__'));
     await page.reload();
     await page.waitForFunction(() => window.__arcade !== undefined);
@@ -291,7 +294,7 @@ describe('Nokia 3310 arcade (end to end)', { concurrency: 3 }, () => {
 
   test('new handset key shapes are individually hittable, focusable and repeat correctly', async () => {
     const { page, problems, close } = await open({ touch: true, viewport: { width: 390, height: 844 }, dpr: 2 });
-    for (const skin of PHONE_SKINS.filter((entry) => entry.design)) {
+    for (const skin of PHONE_SKINS.slice(2)) {
       await page.locator('#phone-model').selectOption(skin.id);
       await page.locator('#phone').scrollIntoViewIfNeeded();
       const hits = await page.locator('button[data-key]').evaluateAll((buttons) => buttons.map((button) => {
@@ -307,8 +310,13 @@ describe('Nokia 3310 arcade (end to end)', { concurrency: 3 }, () => {
         assert.ok(hit.name && hit.width >= 36 && hit.height >= 34, `${skin.id}: ${hit.key} is a labelled 36x34 px target`);
       }
       await page.locator('[data-key="select"]').focus();
-      const ring = await page.locator('[data-key="select"] .retro-focus').evaluate((node) => getComputedStyle(node).opacity);
-      assert.equal(ring, '1', `${skin.id}: keyboard focus follows the painted key`);
+      if (skin.design) {
+        const ring = await page.locator('[data-key="select"] .retro-focus').evaluate((node) => getComputedStyle(node).opacity);
+        assert.equal(ring, '1', `${skin.id}: keyboard focus follows the painted key`);
+      } else {
+        const edge = await page.locator('[data-key="select"]').evaluate((node) => getComputedStyle(node).getPropertyValue('--edge').trim());
+        assert.equal(edge, '#7cc4ff', `${skin.id}: keyboard focus follows the shared chassis key`);
+      }
       await page.locator('[data-key="select"]').evaluate((node) => node.blur());
       await page.locator('[data-key="2"]').tap();
       await page.locator('[data-key="select"]').tap();
@@ -411,7 +419,7 @@ describe('Nokia 3310 arcade (end to end)', { concurrency: 3 }, () => {
     await close();
   });
 
-  test('all twelve phone skins: touch keys play, pause, resume and leave all ten games', async () => {
+  test('all fourteen phone skins: touch keys play, pause, resume and leave all ten games', async () => {
     const actions = {
       snake: { keys: ['2'], changed: (s) => s.state.direction === 'up' },
       tetris: { keys: ['4'], changed: (s, before) => s.state.piece.x < before.state.piece.x },
