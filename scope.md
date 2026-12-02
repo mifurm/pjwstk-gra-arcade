@@ -1,6 +1,6 @@
-# Gry w stylu Nokia 3310 / 6310 — opis zakresu
+# Nokia Arcade — 12 telefonów i 10 gier
 
-Lista 10 gier na obu telefonach: **Wąż**, **Tetris**, **Wilk i Zając**, **Space Impact**, **Breakout**, **Pong**,
+Lista 10 gier na wszystkich 12 telefonach: **Wąż**, **Tetris**, **Wilk i Zając**, **Space Impact**, **Breakout**, **Pong**,
 **Wyścigi**, **Pary**, **Saper**, **Sokoban**. To wybór gier dobrze pasujących do małego LCD i klawiatury numerycznej,
 nie lista gier fabrycznych ani historyczny ranking.
 
@@ -15,11 +15,19 @@ niezgodnie z oryginałem (ściany w Wężu, układ planszy w „Wilku i Zającu�
   bitmapowych 5×7 i 3×5 (z polskimi znakami). Żadnego antyaliasingu, żadnego `fillText`.
 - **Telefon:** gry działają *wewnątrz* telefonu wzorowanego na Nokia 3310: klawisz Navi, klawisz C, klawisz przewijania ∧∨
   i klawiatura 1–9, *, 0, #. Menu „Gry” jest rysowane na ekranie LCD, tak jak w telefonie.
-  Przełącznik „Wygląd telefonu” udostępnia także obudowę wzorowaną na Nokia 6310 (srebrna, z szarą osłoną głośnika, szerokim
-  ekranem, dwoma klawiszami funkcyjnymi, dwoma owalnymi klawiszami przewijania i pochylonymi, owalnymi klawiszami cyfr).
-  Lewy klawisz funkcyjny zastępuje Navi, prawy – klawisz C, a owalne klawisze – przewijanie ∧∨; zielona i czerwona słuchawka
-  są tylko ozdobą. Zmiana wyglądu nie resetuje gry, wybór jest zapamiętywany, a `?phone=6310` wybiera wygląd na jedną wizytę.
-  To alternatywna wizualizacja z tym samym LCD 84 × 48, nie emulacja ekranu ani oprogramowania oryginalnej 6310.
+  Przełącznik „Wygląd telefonu” udostępnia **12 modeli z lat 1998–2002**: 3310, 6310, 5110, 6110, 3210, 7110, 8210, 8850,
+  6210, 8250, 8310 i 6510. Oryginalna grafika 3310 i 6310 pozostaje bez zmian; dodatkowe modele mają własne obrysy,
+  detale i geometrię klawiszy, opisane w `src/skins.js` w układzie o szerokości 300 jednostek.
+  Na 3310/5110/3210 są Navi i C; w pozostałych modelach lewy klawisz funkcyjny zastępuje Navi, prawy – C.
+  Górna i dolna połowa rolki 7110 przewijają jak ∧∨. Słuchawki i przyciski zasilania są ozdobą, osłony 7110/8850
+  pozostają otwarte. Każdy model korzysta z tych samych **16 przycisków HTML**.
+  Zmiana wyglądu nie resetuje gry, wyniku, opcji, pauzy ani dźwięku. Wybór jest zapamiętywany; `?phone=<model>` wybiera wygląd
+  na jedną wizytę, nie nadpisując preferencji. Nieznane wartości są ignorowane (bez prawidłowej preferencji wraca 3310).
+  Wszystkie modele pokazują ten sam LCD **84 × 48**, niezależnie od oryginalnej rozdzielczości. Palety: zielona (3310, 6310,
+  5110, 6110, 3210, 7110, 6210), szara (8210, 8850, 8310), niebieska (8250), lodowoniebieska (6510).
+  To wizualne adaptacje, nie emulatory oprogramowania, podświetlenia ani fizycznej wielkości telefonów.
+  Nowe modele zachowują szerokość min. **260 px**, jeśli pozwala na to szerokość okna; na krótkich ekranach strona przewija
+  się zamiast pomniejszać klawisze i LCD. W krótkim oknie poziomym wszystkie telefony mają szerokość **280 px**.
 - **Przepływ:** Menu „Gry” → ekran startowy gry (Nowa gra, opcje, rekord) → gra → pauza / koniec gry (wynik i rekord).
 - **Klawisze** (nazwy klawiszy telefonu; klawiatura komputera jest do nich mapowana):
 
@@ -246,3 +254,12 @@ Pięć własnych, ręcznie zaprojektowanych łamigłówek, nie kopie poziomów z
 - Zdjęcia poglądowe Nokii 6310i z Wikimedia Commons (CC BY-SA 3.0 lub domena publiczna): *Nokia 6310i.jpg*, *Nokia6310i.JPG*,
   *N6310i gross.jpg* — użyte wyłącznie jako odniesienie do proporcji i układu klawiszy; grafika telefonu jest narysowana od zera
   i żadne zdjęcie nie jest częścią projektu.
+- Daty i wygląd dodatkowych modeli: [5110](https://en.wikipedia.org/wiki/Nokia_5110),
+  [6110](https://en.wikipedia.org/wiki/Nokia_6110), [3210](https://en.wikipedia.org/wiki/Nokia_3210),
+  [7110](https://en.wikipedia.org/wiki/Nokia_7110), [8210](https://en.wikipedia.org/wiki/Nokia_8210),
+  [8850](https://en.wikipedia.org/wiki/Nokia_8850), [6210](https://en.wikipedia.org/wiki/Nokia_6210),
+  [8250](https://en.wikipedia.org/wiki/Nokia_8250), [8310](https://en.wikipedia.org/wiki/Nokia_8310),
+  [6510](https://en.wikipedia.org/wiki/Nokia_6510) — opisy i fotografie referencyjne na stronach Wikipedii/Wikimedia Commons.
+  6110 zapowiedziano w grudniu 1997, ale trafił do sprzedaży w 1998 (rok podawany w selektorze).
+  Grafiki dziesięciu dodatkowych telefonów są własnymi interpretacjami wektorowymi, nie odrysowanymi zdjęciami.
+  Zdjęcia nie są dołączone do aplikacji; wybór kolorów obudów i palety LCD służą czytelności oraz rozróżnianiu modeli.

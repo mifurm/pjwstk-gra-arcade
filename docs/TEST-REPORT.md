@@ -6,6 +6,7 @@ How to reproduce everything below:
 npm ci && npx playwright install chromium
 npm test                                  # unit tests
 npm run build && npm run test:e2e         # end-to-end tests on the built site
+E2E_BROWSER=webkit node --test --test-name-pattern='switching all twelve|all ten additional|new handset|backlight|responsive' tests/e2e/arcade.e2e.mjs
 BASE_URL=https://mifurm.github.io/pjwstk-gra-arcade/ npm run test:e2e   # the same tests on the live site
 ```
 
@@ -27,7 +28,8 @@ BASE_URL=https://mifurm.github.io/pjwstk-gra-arcade/ npm run test:e2e   # the sa
 | Unit — Minesweeper (`tests/minesweeper.test.js`) | 3 | pass | safe first-click neighbourhoods for every mine count, flood fill, adjacent counts, flags, correct/incorrect chording, wins and losses |
 | Unit — Sokoban (`tests/sokoban.test.js`) | 3 | pass | blocked pushes, undo, all five original puzzles are solvable, exact 600 ms level transitions, cumulative scoring, 64-move undo limit |
 | **Unit total** | **165** | **pass** | about 0.6 s |
-| End-to-end (Playwright / Chromium) on the built `dist/` | 22 | pass | see section 2 |
+| End-to-end (Playwright / Chromium) on the built `dist/` | 25 | pass | all twelve phones, 120 game/model touch combinations, 72 responsive layouts; see section 2 |
+| Focused handset checks (Playwright / WebKit) | 5 | pass | twelve-model switching, new-model persistence/overrides, all new key centres/focus/repeat, backlight palettes and all 72 responsive layouts |
 
 The original three-game cycle also included **mutation experiments** (hand-made faults in the rules: 72 for Snake, 44 for
 Tetris, about 44 for Wolf & Hare). Every mutant was caught; the experiments exposed two real bugs (below).
@@ -46,23 +48,32 @@ These historical experiments and the independent review in section 3 were not re
 9. Wolf & Hare: wolf positions follow the keys `1 3 7 9 / 4 6 / 2 8`; a bot catches ≥ 8 eggs; idling ends the game after three misses; replay starts fresh.
 10. Wolf & Hare: game B uses all four chutes.
 11. The game pauses by itself when the tab is hidden.
-12. Accessibility: live-region announcements, 16 labelled keys of at least 36 × 34 px on a phone (both skins), visible focus ring (in both skins the focused key outlines its own shape; in the 3310 skin Tab walks all 16 keys in reading order and exactly one ring is shown at a time), sound toggle remembered.
+12. Accessibility: live-region announcements, 16 labelled keys of at least 36 × 34 px on a phone, visible shape-following focus rings
+    (on the 3310 Tab walks all 16 keys in reading order and exactly one ring is shown at a time), sound toggle remembered.
 13. Tab / Enter keep their normal meaning on a focused link (it opens in a new tab) while the keyboard still drives the phone afterwards.
-14. Responsive: phone, small phone, laptop, desktop (whole phone fits) and landscape phone / short window (usable size, no clipped LCD, every key ≥ 24 × 24 px) — in both skins.
+14. Responsive: six viewports × twelve models = **72 layouts**. Phones fit ordinary screens, while taller new models on small screens
+    and all models in short landscape windows scroll rather than shrink below usable size. No horizontal overflow or clipped LCD;
+    every key is ≥ 24 × 24 px and the LCD is ≥ 120 px wide.
 15. Fuzz: 1 500 random key events in each of all ten games with 4× speed produce no error.
-16. Phone skins: switching between the 3310 and the 6310 keeps a paused game and its framebuffer; the selector never sends keys to the game.
+16. Phone skins: switching through all twelve models keeps the paused game, score, selected options and framebuffer, reuses the same
+    16 buttons/canvas, updates accessible labels/year/artwork and returns to the original 3310 correctly. The selector never sends game input.
 17. The chosen skin survives a reload, `?phone=` overrides it for one visit only, and an unknown value is ignored.
 18. 6310 keys: every key is hit at its own centre (the painted shapes never overlap) and the gap between the scroll keys is not a key.
 19. 6310: holding a key repeats it (Tetris slides to the wall).
-20. Both phone skins: touch taps open each of all ten games, perform a game-specific action, pause, freeze, resume and leave
-    (20 game/skin combinations).
+20. All twelve phone skins: touch taps open each of all ten games, perform a game-specific action, pause, freeze, resume and leave
+    (**120 game/skin combinations**).
 21. The catalogue lists all ten games with the correct shortcuts; every keyboard shortcut opens its game, and scrolling wraps to game 10.
 22. 3310 keys react to their painted shape only: every key can be hit inside its own shape, while the plastic between keys and the corners
     of key boxes that lie outside a key's shape press nothing (mutation-checked: with `pointer-events` restored on the buttons it fails;
     it also passes in WebKit).
+23. All ten new models survive a reload; a 7110 URL override does not replace the saved 6510, and an invalid saved model falls back to 3310.
+24. Every added model's 16 key centres hit the correct painted shapes; keyboard focus follows the key, mobile targets are ≥ 36 × 34 px,
+    and holding a movement key repeats it. These checks caught and corrected a wing-key contour hit-test ambiguity.
+25. The green, grey, blue and ice palettes use at most three canvas colours and preserve exactly the same 84 × 48 menu pixels.
 
-Current ten-game run against `dist/`: **22 / 22 passed in about 38 s** (3 tests in parallel), using Chromium.
-The earlier three-game skin scenarios also passed in WebKit (`E2E_BROWSER=webkit`); that is not a result for the expanded suite.
+Current twelve-phone run against `dist/`: **25 / 25 passed in about 72 s** (3 tests in parallel), using Chromium.
+The **five focused WebKit handset checks passed in about 23 s**; this is not a claim that the full suite was rerun in WebKit.
+All **165 unit tests** also passed. No live deployment was performed for this handset expansion.
 
 ## 3. Historical defects found and fixed in the original three-game cycle
 

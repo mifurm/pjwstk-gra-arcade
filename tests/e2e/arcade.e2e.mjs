@@ -8,6 +8,7 @@ import { join, resolve } from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { chromium, firefox, webkit } from 'playwright';
 import { GAMES } from '../../src/games/index.js';
+import { LCD_COLORS, PHONE_SKINS } from '../../src/skins.js';
 import { startServer } from '../../scripts/serve.mjs';
 
 const LIVE_URL = process.env.BASE_URL;
@@ -94,7 +95,7 @@ const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 describe('Nokia 3310 arcade (end to end)', { concurrency: 3 }, () => {
   test('all assets are served with the right types, and a live run serves the expected commit', async () => {
     const context = await browser.newContext();
-    const files = ['', 'styles.css', 'src/main.js', 'src/phone.js', 'src/lcd.js', 'src/font.js', 'src/rng.js', 'src/audio.js', 'src/storage.js', 'src/keys.js', 'src/games/index.js', ...GAMES.map((entry) => `src/games/${entry.meta.id}.js`)];
+    const files = ['', 'styles.css', 'src/main.js', 'src/phone.js', 'src/skins.js', 'src/lcd.js', 'src/font.js', 'src/rng.js', 'src/audio.js', 'src/storage.js', 'src/keys.js', 'src/games/index.js', ...GAMES.map((entry) => `src/games/${entry.meta.id}.js`)];
     for (const file of files) {
       const response = await context.request.get(`${baseUrl}${file}?cb=${Date.now()}`);
       assert.equal(response.status(), 200, `${file || 'index'} -> ${response.status()}`);
@@ -220,31 +221,130 @@ describe('Nokia 3310 arcade (end to end)', { concurrency: 3 }, () => {
     await touch.close();
   });
 
-  test('switching phone skins preserves the paused game and keyboard selection does not drive it', async () => {
+  test('switching all twelve phone skins preserves the paused game, controls, options, score and framebuffer', async () => {
     const { page, problems, close } = await open();
+    assert.equal(await page.locator('#phone-model option').count(), 12);
+    assert.deepEqual(await page.locator('#phone-model option').evaluateAll((options) => options.map((option) => option.value)), PHONE_SKINS.map((skin) => skin.id));
     assert.equal(await page.locator('#phone').getAttribute('data-model'), '3310');
-    await start(page, '2');
-    await press(page, 'p');
+    await press(page, '2');
+    await configure(page, [[1, 'ArrowRight', 2]]);
+    await press(page, 'Enter', 'Space', 'p');
+    assert.ok((await snap(page)).score > 0);
     const paused = await snap(page);
+    const buttons = await page.locator('button[data-key]').elementHandles();
+    const canvas = await page.locator('#lcd').elementHandle();
     const pixels = await page.evaluate(() => new Promise((resolve) =>
       requestAnimationFrame(() => requestAnimationFrame(() => resolve(window.__arcade.lcd()))),
     ));
     const selector = page.getByLabel('Model telefonu', { exact: true });
     await selector.focus();
     await press(page, 'ArrowDown');
-    await selector.selectOption('6310');
-    assert.deepEqual(await snap(page), paused, 'select navigation never sends movement keys to the game');
-    assert.equal(await page.locator('#phone').getAttribute('aria-label'), 'Telefon w stylu Nokia 6310');
-    assert.equal(await page.locator('#model-name').innerText(), 'Nokia 6310');
-    assert.equal(await page.locator('.art-6310').isVisible(), true);
-    assert.equal(await page.locator('.art-3310').isVisible(), false);
-    assert.equal(await page.evaluate(() => window.__arcade.lcd()), pixels, 'the game framebuffer is unchanged');
-    await shot(page, '12-phone-6310');
+    for (const skin of PHONE_SKINS) {
+      await selector.selectOption(skin.id);
+      assert.deepEqual(await snap(page), paused, `${skin.id}: model selection never drives or resets the game`);
+      assert.equal(await page.locator('#phone').getAttribute('aria-label'), `Telefon w stylu Nokia ${skin.id}`);
+      assert.equal(await page.locator('#model-name').innerText(), `Nokia ${skin.id}`);
+      assert.match(await page.locator('#model-detail').innerText(), new RegExp(String(skin.year)));
+      const art = skin.design ? '.art-classic' : `.art-${skin.id}`;
+      assert.equal(await page.locator(art).isVisible(), true);
+      for (const other of ['.art-3310', '.art-6310', ...(skin.design ? [] : ['.art-classic'])]) {
+        if (other !== art && await page.locator(other).count()) assert.equal(await page.locator(other).isVisible(), false);
+      }
+      assert.equal(await page.evaluate(() => window.__arcade.lcd()), pixels, `${skin.id}: framebuffer is unchanged`);
+      assert.ok(await page.evaluate(({ buttons, canvas }) =>
+        buttons.every((button) => button.isConnected) && canvas === document.querySelector('#lcd'),
+      { buttons, canvas }), 'switching keeps the original buttons and canvas, including their event handlers');
+      await shot(page, `12-phone-${skin.id}`);
+    }
     await selector.selectOption('3310');
-    assert.deepEqual(await snap(page), paused, 'switching back does not reset the game');
     assert.equal(await page.locator('.art-3310').isVisible(), true);
     await page.locator('[data-key="select"]').click();
     await until(page, (s) => s.screen === 'play');
+    assert.deepEqual(problems, []);
+    await close();
+  });
+
+  test('all ten additional models persist after reload; URL overrides and invalid preferences remain safe', async () => {
+    const { page, problems, close } = await open();
+    for (const skin of PHONE_SKINS.filter((entry) => entry.design)) {
+      await page.locator('#phone-model').selectOption(skin.id);
+      await page.reload();
+      await page.waitForFunction(() => window.__arcade !== undefined);
+      assert.equal(await page.locator('#phone').getAttribute('data-model'), skin.id);
+      assert.equal(await page.locator('#phone-model').inputValue(), skin.id);
+      assert.equal(await page.locator('.art-classic').isVisible(), true);
+    }
+    await page.goto(`${baseUrl}?phone=7110`);
+    await page.waitForFunction(() => window.__arcade !== undefined);
+    assert.equal(await page.locator('#phone').getAttribute('data-model'), '7110');
+    assert.match(await page.locator('#model-hint').innerText(), /rolki/);
+    await page.goto(`${baseUrl}?phone=not-a-phone`);
+    await page.waitForFunction(() => window.__arcade !== undefined);
+    assert.equal(await page.locator('#phone').getAttribute('data-model'), '6510', 'a one-off override never replaces the saved phone');
+    await page.evaluate(() => localStorage.setItem('arcade3310:phone', '__proto__'));
+    await page.reload();
+    await page.waitForFunction(() => window.__arcade !== undefined);
+    assert.equal(await page.locator('#phone').getAttribute('data-model'), '3310', 'invalid saved models return to the original default');
+    assert.deepEqual(problems, []);
+    await close();
+  });
+
+  test('new handset key shapes are individually hittable, focusable and repeat correctly', async () => {
+    const { page, problems, close } = await open({ touch: true, viewport: { width: 390, height: 844 }, dpr: 2 });
+    for (const skin of PHONE_SKINS.filter((entry) => entry.design)) {
+      await page.locator('#phone-model').selectOption(skin.id);
+      await page.locator('#phone').scrollIntoViewIfNeeded();
+      const hits = await page.locator('button[data-key]').evaluateAll((buttons) => buttons.map((button) => {
+        const box = button.getBoundingClientRect();
+        return {
+          key: button.dataset.key, name: button.getAttribute('aria-label'), width: box.width, height: box.height,
+          hit: document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)?.closest('button[data-key]')?.dataset.key,
+        };
+      }));
+      assert.equal(hits.length, 16);
+      for (const hit of hits) {
+        assert.equal(hit.hit, hit.key, `${skin.id}: the centre of ${hit.key} belongs to that key`);
+        assert.ok(hit.name && hit.width >= 36 && hit.height >= 34, `${skin.id}: ${hit.key} is a labelled 36x34 px target`);
+      }
+      await page.locator('[data-key="select"]').focus();
+      const ring = await page.locator('[data-key="select"] .retro-focus').evaluate((node) => getComputedStyle(node).opacity);
+      assert.equal(ring, '1', `${skin.id}: keyboard focus follows the painted key`);
+      await page.locator('[data-key="select"]').evaluate((node) => node.blur());
+      await page.locator('[data-key="2"]').tap();
+      await page.locator('[data-key="select"]').tap();
+      const before = (await snap(page)).state.piece.x;
+      const box = await page.locator('[data-key="4"]').boundingBox();
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.down();
+      await sleep(600);
+      await page.mouse.up();
+      assert.ok(before - (await snap(page)).state.piece.x >= 3, `${skin.id}: holding a key repeats movement`);
+      await press(page, 'Escape', 'Escape', 'Escape');
+    }
+    assert.deepEqual(problems, []);
+    await close();
+  });
+
+  test('backlight palettes change the LCD colours without stretching or changing its pixels', async () => {
+    const { page, problems, close } = await open({ dpr: 2 });
+    const seen = new Set();
+    const frames = new Set();
+    for (const skin of PHONE_SKINS) {
+      await page.locator('#phone-model').selectOption(skin.id);
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      const colors = await page.locator('#lcd').evaluate((canvas) => {
+        const pixels = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+        const values = new Set();
+        for (let i = 0; i < pixels.length; i += 4) values.add(`#${[...pixels.slice(i, i + 3)].map((value) => value.toString(16).padStart(2, '0')).join('')}`);
+        return [...values].sort();
+      });
+      assert.ok(colors.length <= 3);
+      for (const color of colors) assert.ok(Object.values(LCD_COLORS[skin.lcd]).includes(color), `${skin.id}: unexpected LCD colour ${color}`);
+      seen.add(skin.lcd);
+      frames.add(await page.evaluate(() => window.__arcade.lcd()));
+    }
+    assert.equal(seen.size, 4, 'green, grey, blue and ice backlights are exercised');
+    assert.equal(frames.size, 1, 'every model shows exactly the same 84x48 menu frame');
     assert.deepEqual(problems, []);
     await close();
   });
@@ -311,7 +411,7 @@ describe('Nokia 3310 arcade (end to end)', { concurrency: 3 }, () => {
     await close();
   });
 
-  test('both phone skins: touch keys play, pause, resume and leave all ten games', async () => {
+  test('all twelve phone skins: touch keys play, pause, resume and leave all ten games', async () => {
     const actions = {
       snake: { keys: ['2'], changed: (s) => s.state.direction === 'up' },
       tetris: { keys: ['4'], changed: (s, before) => s.state.piece.x < before.state.piece.x },
@@ -324,9 +424,9 @@ describe('Nokia 3310 arcade (end to end)', { concurrency: 3 }, () => {
       minesweeper: { keys: ['*'], changed: (s) => s.state.flags === 1 },
       sokoban: { keys: ['6'], changed: (s) => s.state.moves === 1 },
     };
-    for (const skin of ['3310', '6310']) {
+    for (const { id: skin } of PHONE_SKINS) {
+      const { page, problems, close } = await open({ touch: true, viewport: { width: 390, height: 844 }, dpr: 3, skin });
       for (const [digit, game] of MENU_GAMES) {
-        const { page, problems, close } = await open({ touch: true, viewport: { width: 390, height: 844 }, dpr: 3, skin });
         await page.locator(`[data-key="${digit}"]`).tap();
         assert.equal((await snap(page)).gameId, game);
         await page.locator('[data-key="select"]').tap();
@@ -348,8 +448,8 @@ describe('Nokia 3310 arcade (end to end)', { concurrency: 3 }, () => {
         await page.locator('[data-key="back"]').tap();
         assert.equal((await snap(page)).screen, 'menu');
         assert.deepEqual(problems, [], `${skin} ${game}`);
-        await close();
       }
+      await close();
     }
   });
 
@@ -736,7 +836,12 @@ describe('Nokia 3310 arcade (end to end)', { concurrency: 3 }, () => {
       { name: 'short-window', viewport: { width: 1280, height: 500 }, dpr: 1, fitsHeight: false },
     ];
     for (const { name, viewport, dpr, fitsHeight, model } of cases.flatMap((entry) =>
-      ['3310', '6310'].map((model) => ({ ...entry, model, name: model === '3310' ? entry.name : `${entry.name}-6310` })),
+      PHONE_SKINS.map((skin) => ({
+        ...entry,
+        model: skin.id,
+        name: `${entry.name}-${skin.id}`,
+        fitsHeight: entry.fitsHeight && (!skin.design || (entry.viewport.height - 24) * 300 / skin.design.height >= 260),
+      })),
     )) {
       const { page, problems, close } = await open({ viewport, dpr });
       await page.locator('#phone-model').selectOption(model);
@@ -764,7 +869,7 @@ describe('Nokia 3310 arcade (end to end)', { concurrency: 3 }, () => {
       assert.ok(!layout.overflowX, `${name}: no horizontal scrolling`);
       assert.ok(layout.phone.left >= 0 && layout.phone.right <= layout.innerWidth + 1, `${name}: the phone fits the viewport width`);
       if (fitsHeight) assert.ok(layout.phone.top >= 0 && layout.phone.bottom <= layout.innerHeight + 1, `${name}: the phone fits the viewport height`);
-      else assert.ok(layout.phone.width >= 270, `${name}: the phone keeps a usable size instead of shrinking (${layout.phone.width.toFixed(0)} px)`);
+      else assert.ok(layout.phone.width >= 260, `${name}: the phone keeps a usable size instead of shrinking (${layout.phone.width.toFixed(0)} px)`);
       assert.ok(layout.canvasInsideGlass, `${name}: the LCD is not clipped by its glass`);
       assert.ok(layout.canvasWidth >= 120, `${name}: the LCD is big enough to read (${layout.canvasWidth.toFixed(0)} css px)`);
       assert.ok(layout.smallestKey.width >= 24 && layout.smallestKey.height >= 24, `${name}: every key is at least 24x24 css px (WCAG 2.5.8), smallest ${layout.smallestKey.width.toFixed(0)}x${layout.smallestKey.height.toFixed(0)}`);

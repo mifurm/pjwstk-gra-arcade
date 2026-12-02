@@ -1,6 +1,6 @@
-# Nokia 3310 / 6310 Arcade — 10 retro games
+# Nokia Arcade — 12 classic phones, 10 retro games
 
-Ten games on an 84 × 48 monochrome LCD inside a CSS/SVG phone inspired by a **Nokia 3310 or Nokia 6310** — playable with the keyboard,
+Ten games on an 84 × 48 monochrome LCD inside **12 CSS/SVG Nokia-inspired phones from 1998–2002** — playable with the keyboard,
 the mouse and touch. An unofficial, educational fan project: all code and pixel art are original, no original assets are used.
 
 **Live:** <https://mifurm.github.io/pjwstk-gra-arcade/> · **Rules and sources:** [scope.md](scope.md) ·
@@ -14,7 +14,7 @@ the mouse and touch. An unofficial, educational fan project: all code and pixel 
 ## The games
 
 Our ten favourites were chosen for legible monochrome play, simple keypad controls and a mix of action and puzzles.
-This is a curated arcade, **not** a claim that all ten shipped on either real handset. Every game is available on **both** skins.
+This is a curated arcade, **not** a claim that all ten shipped on the real handsets. Every game is available on **all 12** skins.
 
 | Menu key | Game | Based on | What is faithful | What is our own |
 |----------|------|----------|------------------|-----------------|
@@ -34,12 +34,33 @@ Scroll through all ten games on the LCD, or open **Lista 10 gier** beside the ph
 
 ## Controls
 
-Use **Wygląd telefonu** beside the phone (below it on mobile) to switch between the default 3310 and a **Nokia 6310** body
-(silver, grey earpiece cover with three slits, a wide screen, two soft keys and a pair of oval scroll keys, tilted oval digit
-keys). The choice is remembered, `?phone=6310` picks a skin for one visit only, and switching never touches the running game,
-its options, score or sound. Both skins share the same 84 × 48 framebuffer, so the 6310 is a visual adaptation, not an
-emulation of its display or firmware. On the 6310 the **left soft key** is Navi (select / pause), the **right soft key** is **C**
-(back), the two oval keys scroll, and the green and red handset keys are decoration.
+Use **Wygląd telefonu** beside the phone (below it on mobile) to choose a handset. The default remains the 3310; the original
+3310 and 6310 artwork is unchanged.
+
+| Model | Released | Visual identity |
+|-------|----------|-----------------|
+| **3310** | 2000 | navy shell, silver surround, slanted C/rocker and lens-shaped Navi key |
+| **6310** | 2001 | silver shell, three earpiece slits, oval scroll keys and tilted digit keys |
+| **5110** | 1998 | external antenna, circular earpiece, blue removable-style front and separate arrow keys |
+| **6110** | 1998 | blue/violet chameleon-style shell, antenna, three earpiece slots and dark keys |
+| **3210** | 1999 | internal antenna, graphite/green shell and slanted scroll rocker |
+| **7110** | 1999 | tall green body, large WAP-style window, Navi roller and open sliding keypad cover |
+| **8210** | 1999 | compact cobalt shell, black upper panel and silver side trim |
+| **8850** | 1999 | aluminium-style finish, chrome keys, pale display and open silver slider |
+| **6210** | 2000 | slender graphite body, long earpiece vents and silver screen surround |
+| **8250** | 2000 | silver/lavender body, butterfly-inspired keys and blue LCD backlight |
+| **8310** | 2001 | red Xpress-on-style front, silver sides and fan-shaped dark keypad |
+| **6510** | 2002 | champagne finish, chrome details and ice-blue LCD backlight |
+
+The choice is remembered. `?phone=8250` (or any model in the table) selects a skin for one visit without replacing the saved
+preference; invalid values are ignored. Switching changes only artwork, key labels and backlight colours: the running game,
+options, score, pause state, sound setting and 84 × 48 framebuffer are preserved. These are **visual adaptations**, not emulators
+of each handset's display resolution, firmware or physical size. Taller models keep at least 260 px width when space allows,
+so a short screen can scroll instead of shrinking the LCD and keys.
+
+On the **3310, 5110 and 3210**, Navi selects/pauses and **C** goes back. On the other models, the **left soft key** selects/pauses
+and the **right soft key** goes back. The two scroll buttons (the upper/lower half of the 7110's roller) move up/down;
+green/red handset and power markings are decorative. The 7110 and 8850 slider covers stay open, keeping every keypad key available.
 
 The phone keys are the real thing: the **Navi** key selects / pauses, **C** goes back, the rocker scrolls, and the keypad is
 the game pad (`2 4 6 8` move, as in Snake II). On a computer:
@@ -64,6 +85,7 @@ so the page stays usable with a keyboard or a screen reader. Records and options
 ```
 index.html · styles.css          the phone: vector artwork + one HTML button per key (with an SVG face), sized in photo pixels
                                  (the 6310 skin is drawn in the pixels of another reference photo: see the "6310 skin" comment in styles.css)
+src/skins.js                     twelve-model catalogue, ten additional original 300-unit SVG profiles and LCD palettes
 src/main.js                      page glue: animation loop, canvas dot-matrix, keyboard/pointer/touch, audio, a11y hooks
 src/phone.js                     the "phone" state machine: menu → start screen → game → pause / game over, records
 src/lcd.js  src/font.js          84 × 48 1-bit framebuffer, 5×7 and 3×5 bitmap fonts (with Polish letters)
@@ -82,6 +104,8 @@ Design decisions worth knowing:
   the Navi key is the flat lens with its blue bar, and the keypad keys are the tilted lenses with their letters.
 - **Keys react to their painted shape.** Each key is a `<button>` whose face is a small SVG; the button itself ignores the pointer and
   only the painted shape counts, so neighbouring keys never steal each other's clicks. The focus ring follows the outline of the key.
+- **One game, twelve bodies.** New skins reuse the same 16 buttons and canvas, with per-model SVG outlines, key geometry and four
+  backlight palettes. Neither changing the handset nor selecting its menu option sends input to the game.
 - **A real 84 × 48 LCD.** Games draw into a 1-bit framebuffer (`createLcd`) — no canvas, no `fillText`. The page draws that frame as
   a dot-matrix at an integer scale (cells with a 1 px gap) and with pixels about 20 % taller than wide, like the real display.
   The result is crisp at any zoom or device-pixel ratio.
@@ -116,8 +140,9 @@ Pull requests run the first three steps only. In parallel, an informational job 
 
 ## Legal
 
-Nokia, 3310 and 6310 are trademarks of their respective owners; this project is not affiliated with or endorsed by them. No Nokia, Elektronika
+Nokia and the handset model names are trademarks of their respective owners; this project is not affiliated with or endorsed by them. No Nokia, Elektronika
 or Nintendo code, graphics or sounds are used. The outlines and prints of the 3310 artwork were traced from a public-domain photograph
 (Wikimedia Commons, "Nokia 3310 blue.jpg", Michael Brandtner); the photo itself is not part of the repository. Other reference photos used
 while designing (Wikimedia Commons, CC BY-SA 3.0 / 4.0 or public domain; listed in [scope.md](scope.md)) were only looked at and are not part
-of the repository either.
+of the repository either. The ten additional handset designs are original vector interpretations of the industrial designs, not photo
+traces; their reference pages are listed in [scope.md](scope.md).

@@ -3,10 +3,10 @@ import { GAMES } from './games/index.js';
 import { keyFromKeyboardEvent } from './keys.js';
 import { createLcd, HEIGHT, WIDTH } from './lcd.js';
 import { createPhone } from './phone.js';
+import { applySkinArtwork, LCD_COLORS, PHONE_SKINS } from './skins.js';
 import { browserStorage, createStorage } from './storage.js';
 
 const PIXEL_ASPECT_LIMIT = 1.5; // the 3310's LCD pixels are taller than wide (about 1.2 on high-density screens)
-const COLORS = { gap: '#8dae77', off: '#9fba86', on: '#1b2a13' };
 const MAX_FRAME_MS = 100;
 const REPEAT_DELAY_MS = 240;
 const REPEAT_EVERY_MS = 75;
@@ -33,6 +33,7 @@ function createLcdView(canvas, frame) {
   const context = canvas.getContext('2d', { alpha: false });
   const slot = canvas.parentElement;
   const drawn = new Uint8Array(WIDTH * HEIGHT).fill(255);
+  let colors = LCD_COLORS.green;
   let cellW = 4;
   let cellH = 5;
   let gapX = 1;
@@ -68,9 +69,9 @@ function createLcdView(canvas, frame) {
     if (!changed) return;
     drawn.set(lcd.data);
 
-    context.fillStyle = COLORS.gap;
+    context.fillStyle = colors.gap;
     context.fillRect(0, 0, canvas.width, canvas.height);
-    for (const [value, color] of [[0, COLORS.off], [1, COLORS.on]]) {
+    for (const [value, color] of [[0, colors.off], [1, colors.on]]) {
       context.fillStyle = color;
       for (let y = 0; y < HEIGHT; y += 1) {
         for (let x = 0; x < WIDTH; x += 1) {
@@ -80,7 +81,15 @@ function createLcdView(canvas, frame) {
     }
   }
 
-  return { fit, draw };
+  return {
+    fit,
+    draw,
+    setColors(palette) {
+      colors = palette;
+      drawn.fill(255);
+      draw(frame);
+    },
+  };
 }
 
 const canvas = document.querySelector('#lcd');
@@ -96,31 +105,30 @@ const phone = createPhone({ games: GAMES, storage, seed });
 const lcd = createLcd();
 const view = createLcdView(canvas, lcd);
 
-// ---- phone skin: the same keys and screen in a Nokia 3310 or a Nokia 6310 body -------------------------------
-// The inline script in index.html restores the stored skin before the first paint (and honours `?phone=6310` for
-// one visit); here the accessible names follow the skin and a change made with the selector is remembered.
-const SKINS = {
-  3310: {
-    label: 'Telefon w stylu Nokia 3310',
-    keys: { select: 'Klawisz Navi: wybierz, pauza', back: 'Klawisz C: wstecz, pauza' },
-  },
-  6310: {
-    label: 'Telefon w stylu Nokia 6310',
-    keys: { select: 'Lewy klawisz funkcyjny: wybierz, pauza', back: 'Prawy klawisz funkcyjny: wstecz, pauza' },
-  },
-};
-
+// The same buttons and framebuffer survive every model change; only their artwork, labels and palette change.
 const skinSelect = document.querySelector('#phone-model');
 const phoneElement = document.querySelector('#phone');
 
 function showSkin(model) {
-  const skin = SKINS[model];
+  const skin = PHONE_SKINS.find((entry) => entry.id === model);
+  if (!skin) throw new Error(`Unknown phone model: ${model}`);
   skinSelect.value = model;
   phoneElement.dataset.model = model;
-  phoneElement.setAttribute('aria-label', skin.label);
-  for (const [key, label] of Object.entries(skin.keys)) {
+  phoneElement.setAttribute('aria-label', `Telefon w stylu Nokia ${model}`);
+  document.querySelector('#model-name').textContent = `Nokia ${model}`;
+  document.querySelector('#model-detail').textContent = `${skin.year} · ${skin.detail}`;
+  document.querySelector('#model-hint').textContent = skin.hint;
+  const keys = {
+    select: skin.controls === 'navi' ? 'Klawisz Navi: wybierz, pauza' : 'Lewy klawisz funkcyjny: wybierz, pauza',
+    back: skin.controls === 'navi' ? 'Klawisz C: wstecz, pauza' : 'Prawy klawisz funkcyjny: wstecz, pauza',
+    up: skin.controls === 'roller' ? 'Rolka Navi: przewiń w górę' : 'Przewiń w górę',
+    down: skin.controls === 'roller' ? 'Rolka Navi: przewiń w dół' : 'Przewiń w dół',
+  };
+  for (const [key, label] of Object.entries(keys)) {
     phoneElement.querySelector(`[data-key="${key}"]`).setAttribute('aria-label', label);
   }
+  applySkinArtwork(phoneElement, skin);
+  view.setColors(LCD_COLORS[skin.lcd]);
 }
 
 showSkin(phoneElement.dataset.model);
