@@ -31,6 +31,7 @@ body {
   min-height: 100dvh;
   flex-wrap: wrap;
   align-items: center;
+  align-content: center;
   justify-content: center;
   gap: clamp(24px, 5vw, 72px);
   padding: 12px;
@@ -44,6 +45,9 @@ body {
   --q: calc(100cqw / 1283);
   position: relative;
   flex: none;
+  /* Side by side, the phone sits at the top of its row, so its position never depends on how tall the side panel is:
+     a longer description or a wider system font would otherwise push it down and out of the window. */
+  align-self: flex-start;
   width: min(calc(100vw - 24px), calc((100vh - 24px) * 0.4225), 440px);
   width: min(calc(100vw - 24px), calc((100dvh - 24px) * 0.4225), 440px);
   aspect-ratio: 1283 / 3037;
@@ -669,7 +673,13 @@ body {
   .stage {
     flex-direction: column;
     justify-content: flex-start;
+    align-content: normal;
     padding-bottom: 36px;
+  }
+
+  /* In a column the cross axis is horizontal: keep the phone centred. */
+  .phone {
+    align-self: center;
   }
 
   .side {

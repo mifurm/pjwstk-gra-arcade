@@ -324,9 +324,10 @@ describe('Nokia 3310 arcade (end to end)', { concurrency: 3 }, () => {
       const box = await page.locator('[data-key="4"]').boundingBox();
       await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
       await page.mouse.down();
-      await sleep(600);
+      // Wait for the repeat instead of sleeping a fixed time: a loaded CI runner delivers timers late.
+      const repeated = await until(page, (s, from) => from - s.state.piece.x >= 3, before, 4000).then(() => true, () => false);
       await page.mouse.up();
-      assert.ok(before - (await snap(page)).state.piece.x >= 3, `${skin.id}: holding a key repeats movement`);
+      assert.ok(repeated, `${skin.id}: holding a key repeats movement`);
       await press(page, 'Escape', 'Escape', 'Escape');
     }
     assert.deepEqual(problems, []);
@@ -883,6 +884,29 @@ describe('Nokia 3310 arcade (end to end)', { concurrency: 3 }, () => {
       assert.ok(layout.smallestKey.width >= 24 && layout.smallestKey.height >= 24, `${name}: every key is at least 24x24 css px (WCAG 2.5.8), smallest ${layout.smallestKey.width.toFixed(0)}x${layout.smallestKey.height.toFixed(0)}`);
       await shot(page, `11-layout-${name}`);
       assert.deepEqual(problems, [], name);
+      await close();
+    }
+  });
+
+  test("responsive: the phone's position does not depend on the side panel: it stays in the window when the panel is taller, and centred in a tall window", async () => {
+    for (const model of ['3310', '6310', '6310i']) {
+      const { page, problems, close } = await open({ viewport: { width: 1600, height: 1400 } });
+      await page.locator('#phone-model').selectOption(model);
+      const place = () => page.locator('#phone').evaluate((node) => {
+        const box = node.getBoundingClientRect();
+        return { top: box.top, bottom: box.bottom, innerHeight };
+      });
+      const tall = await place();
+      assert.ok(Math.abs(tall.top - (tall.innerHeight - tall.bottom)) < 1.5, `${model}: in a tall window the phone is centred (${tall.top.toFixed(1)} px above, ${(tall.innerHeight - tall.bottom).toFixed(1)} px below)`);
+
+      await page.setViewportSize({ width: 1280, height: 720 });
+      const before = await place();
+      // As if a longer description or a wider system font (Linux, Windows) made the side panel 300 px taller.
+      await page.addStyleTag({ content: '.side { padding-bottom: 300px; }' });
+      const after = await place();
+      assert.ok(after.top >= 0 && after.bottom <= after.innerHeight + 1, `${model}: the phone stays inside the window (${after.top.toFixed(1)}-${after.bottom.toFixed(1)} of ${after.innerHeight} px)`);
+      assert.ok(Math.abs(after.top - before.top) < 0.5, `${model}: a taller side panel does not move the phone (${before.top.toFixed(1)} -> ${after.top.toFixed(1)})`);
+      assert.deepEqual(problems, [], model);
       await close();
     }
   });

@@ -6,7 +6,7 @@ How to reproduce everything below:
 npm ci && npx playwright install chromium
 npm test                                  # unit tests
 npm run build && npm run test:e2e         # end-to-end tests on the built site
-E2E_BROWSER=webkit npm run test:e2e       # the whole suite in WebKit (about 7 min)
+E2E_BROWSER=webkit npm run test:e2e       # the whole suite in WebKit (about 6 min)
 E2E_BROWSER=webkit node --test --test-name-pattern='switching all fourteen|additional models|new handset|backlight|responsive' tests/e2e/arcade.e2e.mjs   # quick handset-only subset
 BASE_URL=https://mifurm.github.io/pjwstk-gra-arcade/ npm run test:e2e   # the same tests on the live site
 ```
@@ -29,8 +29,8 @@ BASE_URL=https://mifurm.github.io/pjwstk-gra-arcade/ npm run test:e2e   # the sa
 | Unit — Minesweeper (`tests/minesweeper.test.js`) | 3 | pass | safe first-click neighbourhoods for every mine count, flood fill, adjacent counts, flags, correct/incorrect chording, wins and losses |
 | Unit — Sokoban (`tests/sokoban.test.js`) | 3 | pass | blocked pushes, undo, all five original puzzles are solvable, exact 600 ms level transitions, cumulative scoring, 64-move undo limit |
 | **Unit total** | **165** | **pass** | about 0.6 s |
-| End-to-end (Playwright / Chromium) on the built `dist/` | 25 | pass | all fourteen phones, 140 game/model touch combinations, 84 responsive layouts; see section 2 |
-| End-to-end (Playwright / WebKit), whole suite | 25 | pass | the same 25 scenarios in Safari's engine, including fourteen-model switching, persistence/overrides with the alphanumeric 6310i ID, key centres/focus/repeat, backlight palettes and all 84 responsive layouts |
+| End-to-end (Playwright / Chromium) on the built `dist/` | 26 | pass | all fourteen phones, 140 game/model touch combinations, 84 responsive layouts; see section 2 |
+| End-to-end (Playwright / WebKit), whole suite | 26 | pass | the same 26 scenarios in Safari's engine, including fourteen-model switching, persistence/overrides with the alphanumeric 6310i ID, key centres/focus/repeat, backlight palettes and all 84 responsive layouts |
 
 The original three-game cycle also included **mutation experiments** (hand-made faults in the rules: 72 for Snake, 44 for
 Tetris, about 44 for Wolf & Hare). Every mutant was caught; the experiments exposed two real bugs (below).
@@ -73,11 +73,23 @@ These historical experiments and the independent review in section 3 were not re
     and holding a movement key repeats it. This also covers the 6310i's reused chassis and the 8110 keypad; the earlier checks
     caught and corrected a wing-key contour hit-test ambiguity.
 25. The green, grey, blue and ice palettes use at most three canvas colours and preserve exactly the same 84 × 48 menu pixels.
+26. The phone's position does not depend on the side panel: in a 1280 × 720 window it stays inside the window even when the panel is made
+    300 px taller (as a longer description or a wider system font does), the panel growing does not move it, and in a 1600 × 1400 window it
+    is still centred (3310, 6310 and 6310i; mutation-checked: with the previous CSS it fails at `158.3-854.3 of 720 px`).
 
-Current fourteen-phone run against `dist/`: **25 / 25 passed in about 85 s** (3 tests in parallel), using Chromium.
-The **whole suite also passed in WebKit: 25 / 25 in about 7 minutes** (`E2E_BROWSER=webkit`).
+Current fourteen-phone run against `dist/`: **26 / 26 passed in about 85 s** (3 tests in parallel), using Chromium.
+The **whole suite also passed in WebKit: 26 / 26 in about 6 minutes** (`E2E_BROWSER=webkit`).
 All **165 unit tests** also passed. The deployment workflow runs the same end-to-end suite twice, on the built site before
 publishing and against the live URL afterwards (see `.github/workflows/deploy.yml`).
+
+**Found by the deployment pipeline.** The first CI run of the 8110 / 6310i commit failed on the Linux runner at `laptop-6310i` (the
+84-layout responsive scenario) in Chromium, Firefox and WebKit, so nothing was deployed. The 6310i description wraps to three lines, which
+made the side panel taller than a 720 px window; the phone, centred in that taller row, ended below the window edge. On macOS the narrower
+system fonts leave the panel just under the window height, so the same scenario had passed locally. The phone is now aligned to the top of
+its row, so its position no longer depends on the panel (scenario 26). The failure was reproduced locally by injecting DejaVu Sans, a typical
+Linux font, into every page of a throwaway copy of the suite (not part of the repository): the old CSS fails exactly like CI, the new CSS
+passes 26 / 26 in Chromium and in WebKit. The same CI run also showed one WebKit-only failure of the key-repeat check, which held the key for
+a fixed 600 ms; it now waits up to 4 s for the movement.
 
 ## 3. Historical defects found and fixed in the original three-game cycle
 
