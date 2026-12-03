@@ -14,6 +14,11 @@ export const meta = {
   scoreKey: () => 'pong',
   repeatKeys: ['2', '8'],
   controls: ['2 8  lewa paletka: góra / dół', '5  serwuj szybciej', 'Pokonaj komputer: do 5 punktów'],
+  english: {
+    title: 'Pong',
+    options: { level: { label: 'LEVEL' } },
+    controls: ['2 8  move left paddle up / down', '5  serve now', 'Beat the computer: first to 5 points'],
+  },
   sounds: {
     move: [[700, 6]],
     serve: [[1400, 20]],
@@ -116,7 +121,7 @@ export function createGame(options = {}, { seed = 1 } = {}) {
     }
   }
 
-  function render(lcd) {
+  function render(lcd, language = 'pl') {
     lcd.clear();
     lcd.text(`S${fitNumber(lcd, score(), 29)}`, 1, 1, SMALL);
     lcd.text(`${playerScore}:${opponentScore}`, 83, 1, { ...SMALL, align: 'right' });
@@ -126,7 +131,7 @@ export function createGame(options = {}, { seed = 1 } = {}) {
     lcd.rect(2, player.y, 2, PADDLE_HEIGHT);
     lcd.rect(80, opponent.y, 2, PADDLE_HEIGHT);
     lcd.rect(ball.x, ball.y, 2, 2);
-    if (serving > 0 && !over) lcd.text('5 SERWIS', 42, 34, { ...SMALL, align: 'center' });
+    if (serving > 0 && !over) lcd.text(language === 'en' ? '5 SERVE' : '5 SERWIS', 42, 34, { ...SMALL, align: 'center' });
   }
 
   resetBall(-1);
@@ -144,6 +149,8 @@ export function createGame(options = {}, { seed = 1 } = {}) {
       serving: serving * STEP_MS[level - 1],
     }),
     drainEvents: () => events.splice(0),
-    describe: () => `Wynik ${playerScore} do ${opponentScore}. Odbicia ${hits}.`,
+    describe: (language = 'pl') => language === 'en'
+      ? `Score ${playerScore} to ${opponentScore}. Returns ${hits}.`
+      : `Wynik ${playerScore} do ${opponentScore}. Odbicia ${hits}.`,
   };
 }

@@ -18,6 +18,11 @@ export const meta = {
   scoreKey: (options) => `minesweeper-${options.mines}`,
   repeatKeys: ['2', '4', '6', '8'],
   controls: ['2 4 6 8  wybór pola', '5  odkryj / otwórz sąsiadów', '*  postaw / zdejmij flagę', 'Pierwsze pole i sąsiedzi są bezpieczni'],
+  english: {
+    title: 'Minesweeper',
+    options: { mines: { label: 'MINES' } },
+    controls: ['2 4 6 8  choose a cell', '5  reveal / open neighbours', '*  place / remove a flag', 'The first cell and its neighbours are safe'],
+  },
   sounds: {
     move: [[700, 6]],
     reveal: [[1100, 12]],
@@ -119,10 +124,10 @@ export function createGame(options = {}, { seed = 1 } = {}) {
     }
   }
 
-  function render(lcd) {
+  function render(lcd, language = 'pl') {
     lcd.clear();
     lcd.text(`M${mines - flags()}`, 1, 1, SMALL);
-    lcd.text(`OD${revealed}`, 42, 1, { ...SMALL, align: 'center' });
+    lcd.text(`${language === 'en' ? 'RV' : 'OD'}${revealed}`, 42, 1, { ...SMALL, align: 'center' });
     lcd.text(`S${fitNumber(lcd, score, 23)}`, 83, 1, { ...SMALL, align: 'right' });
     lcd.line(0, 8, 83, 8);
     for (let i = 0; i < board.length; i += 1) {
@@ -149,6 +154,8 @@ export function createGame(options = {}, { seed = 1 } = {}) {
       cursor: { ...cursor }, board: board.map((cell) => ({ ...cell })),
     }),
     drainEvents: () => events.splice(0),
-    describe: () => `Odkryto ${revealed} z ${board.length - mines} pól. Flagi ${flags()}. Wynik ${score}.`,
+    describe: (language = 'pl') => language === 'en'
+      ? `Revealed ${revealed} of ${board.length - mines} cells. Flags ${flags()}. Score ${score}.`
+      : `Odkryto ${revealed} z ${board.length - mines} pól. Flagi ${flags()}. Wynik ${score}.`,
   };
 }

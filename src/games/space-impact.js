@@ -17,6 +17,11 @@ export const meta = {
   scoreKey: () => 'space-impact',
   repeatKeys: ['2', '4', '6', '8', '5'],
   controls: ['2 4 6 8  ruch statku', '5  strzał (można przytrzymać)', 'Zestrzel wrogów, zanim przelecą'],
+  english: {
+    title: 'Space Impact',
+    options: { level: { label: 'LEVEL' } },
+    controls: ['2 4 6 8  move the ship', '5  fire (hold to repeat)', 'Shoot enemies before they escape'],
+  },
   sounds: {
     move: [[700, 6]],
     fire: [[1800, 12], [1100, 12]],
@@ -121,11 +126,11 @@ export function createGame(options = {}, { seed = 1 } = {}) {
     }
   }
 
-  function render(lcd) {
+  function render(lcd, language = 'pl') {
     lcd.clear();
     lcd.text(`S${fitNumber(lcd, score, 29)}`, 1, 1, SMALL);
     lcd.text(`L${fitNumber(lcd, level, 15)}`, 42, 1, { ...SMALL, align: 'center' });
-    lcd.text(`Ż${lives}`, 83, 1, { ...SMALL, align: 'right' });
+    lcd.text(`${language === 'en' ? 'HP' : 'Ż'}${lives}`, 83, 1, { ...SMALL, align: 'right' });
     lcd.line(0, 8, 83, 8);
     for (const [x, y] of [[24, 14], [58, 31], [77, 42]]) {
       lcd.rect(1 + ((x - ticks % 78 + 78) % 78), y, 2, 1);
@@ -152,6 +157,8 @@ export function createGame(options = {}, { seed = 1 } = {}) {
       shield: shield * STEP_MS,
     }),
     drainEvents: () => events.splice(0),
-    describe: () => `Wynik ${score}. Życia ${lives}. Zestrzelono ${kills}.`,
+    describe: (language = 'pl') => language === 'en'
+      ? `Score ${score}. Lives ${lives}. Enemies defeated ${kills}.`
+      : `Wynik ${score}. Życia ${lives}. Zestrzelono ${kills}.`,
   };
 }

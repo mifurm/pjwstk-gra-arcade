@@ -14,6 +14,11 @@ export const meta = {
     '8  szybkie opadanie',
     '5  twardy zrzut',
   ],
+  english: {
+    title: 'Tetris',
+    options: { level: { label: 'LEVEL' } },
+    controls: ['4 6  move left / right', '2 3  rotate clockwise', '1  rotate anticlockwise', '8  soft drop', '5  hard drop'],
+  },
   sounds: {
     move: [[900, 6]],
     rotate: [[1300, 9]],
@@ -356,7 +361,7 @@ export function createGame(options = {}, { seed = 1 } = {}) {
   return {
     update,
     input,
-    render: (lcd) => drawFrame(lcd, view()),
+    render: (lcd, language = 'pl') => drawFrame(lcd, view(), language),
     getScore: () => score,
     isOver: () => over,
     getState: () => ({
@@ -382,7 +387,9 @@ export function createGame(options = {}, { seed = 1 } = {}) {
       events = [];
       return drained;
     },
-    describe: () => `Wynik ${score}. Linie ${lines}. Poziom ${level}.`,
+    describe: (language = 'pl') => language === 'en'
+      ? `Score ${score}. Lines ${lines}. Level ${level}.`
+      : `Wynik ${score}. Linie ${lines}. Poziom ${level}.`,
   };
 }
 
@@ -423,7 +430,7 @@ function drawPreview(lcd, type) {
 
 // Draws one whole frame from plain data (the game's render() feeds it its own state). Exported so
 // tests can render states that are impractical to reach by playing, such as an eight-digit score.
-export function drawFrame(lcd, { board, cells, next, score, lines, level, hiddenRows = [] }) {
+export function drawFrame(lcd, { board, cells, next, score, lines, level, hiddenRows = [] }, language = 'pl') {
   lcd.clear();
   lcd.frame(FIELD_X - 1, FIELD_Y - 1, COLS * CELL + 2, ROWS * CELL + 2);
   for (let y = 0; y < ROWS; y += 1) {
@@ -437,8 +444,8 @@ export function drawFrame(lcd, { board, cells, next, score, lines, level, hidden
   }
 
   // The slot widths keep the three values clear of the field and of each other.
-  drawLabelled(lcd, 'WYNIK', score, PANEL_AXIS, 3, 46);
-  drawLabelled(lcd, 'LINIE', lines, PANEL_AXIS - 12, 18, 23);
-  drawLabelled(lcd, 'POZ.', level, PANEL_AXIS + 14, 18, 19);
+  drawLabelled(lcd, language === 'en' ? 'SCORE' : 'WYNIK', score, PANEL_AXIS, 3, 46);
+  drawLabelled(lcd, language === 'en' ? 'LINES' : 'LINIE', lines, PANEL_AXIS - 12, 18, 23);
+  drawLabelled(lcd, language === 'en' ? 'LVL' : 'POZ.', level, PANEL_AXIS + 14, 18, 19);
   drawPreview(lcd, next);
 }

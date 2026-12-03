@@ -5,7 +5,7 @@ import { createLcd, HEIGHT, WIDTH } from '../src/lcd.js';
 import { createRng } from '../src/rng.js';
 import { textArt } from './helpers.js';
 
-const CHARSET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZĄĆĘŁŃÓŚŹŻ0123456789 .,:!?-+/%()<>=*#\'_';
+const CHARSET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZĄĆĘŁŃÓŚŹŻ0123456789 .,:!?-+/%()<>=*#\'_&';
 
 test('both fonts define every character the UI needs, with consistent glyph geometry', () => {
   for (const font of [FONT_5X7, FONT_3X5]) {

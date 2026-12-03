@@ -32,9 +32,19 @@ This is a curated arcade, **not** a claim that all ten shipped on the real hands
 Everything with a number — and every place where the sources are silent — is written down in [scope.md](scope.md).
 Scroll through all ten games on the LCD, or open **Lista 10 gier** beside the phone to see the full lineup and its shortcuts.
 
+## Languages
+
+Choose **English** or **Polski** using **Language / Język** beside the phone. This changes the page, phone descriptions,
+game names/options/help, LCD menus and HUD labels, sound controls and screen-reader announcements. Polish remains the default.
+
+The choice is saved separately from the phone and game settings. `?lang=en` or `?lang=pl` overrides it for one visit without
+replacing the saved preference; combine it with a handset, for example `?lang=en&phone=8110`. Unsupported values are ignored.
+Changing language does **not** restart a game, consume input, alter its timer/seed, or change the score, options, pause state,
+phone, sound setting or high scores. Both languages share the same records.
+
 ## Controls
 
-Use **Wygląd telefonu** beside the phone (below it on mobile) to choose a handset. The default remains the 3310; the original
+Use **Phone appearance / Wygląd telefonu** beside the phone (below it on mobile) to choose a handset. The default remains the 3310; the original
 3310 and 6310 artwork is unchanged.
 
 | Model | Released | Visual identity |
@@ -92,6 +102,7 @@ so the page stays usable with a keyboard or a screen reader. Records and options
 index.html · styles.css          the phone: vector artwork + one HTML button per key (with an SVG face), sized in photo pixels
                                  (the 6310 skin is drawn in the pixels of another reference photo: see the "6310 skin" comment in styles.css)
 src/skins.js                     fourteen-model catalogue, original 300-unit SVG profiles, shared-chassis mapping and LCD palettes
+src/i18n.js                      Polish/English page and shell copy, translated model descriptions and display-metadata helpers
 src/main.js                      page glue: animation loop, canvas dot-matrix, keyboard/pointer/touch, audio, a11y hooks
 src/phone.js                     the "phone" state machine: menu → start screen → game → pause / game over, records
 src/lcd.js  src/font.js          84 × 48 1-bit framebuffer, 5×7 and 3×5 bitmap fonts (with Polish letters)
@@ -112,6 +123,8 @@ Design decisions worth knowing:
   only the painted shape counts, so neighbouring keys never steal each other's clicks. The focus ring follows the outline of the key.
 - **One game, fourteen bodies.** New skins reuse the same 16 buttons and canvas, with per-model SVG outlines, key geometry and four
   backlight palettes. Neither changing the handset nor selecting its menu option sends input to the game.
+- **Two languages, one run.** Games supply English display metadata and accept a language when rendering/describing themselves.
+  The shell changes only display copy; game IDs, state, random sequence, stored options and record keys stay language-independent.
 - **A real 84 × 48 LCD.** Games draw into a 1-bit framebuffer (`createLcd`) — no canvas, no `fillText`. The page draws that frame as
   a dot-matrix at an integer scale (cells with a 1 px gap) and with pixels about 20 % taller than wide, like the real display.
   The result is crisp at any zoom or device-pixel ratio.

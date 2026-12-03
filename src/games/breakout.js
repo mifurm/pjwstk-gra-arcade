@@ -14,6 +14,11 @@ export const meta = {
   scoreKey: () => 'breakout',
   repeatKeys: ['4', '6'],
   controls: ['4 6  ruch paletki', '5 / 2  wypuść piłkę', 'Zbij cegły na trzech planszach'],
+  english: {
+    title: 'Breakout',
+    options: { level: { label: 'LEVEL' } },
+    controls: ['4 6  move the paddle', '5 / 2  launch the ball', 'Clear the bricks on all three boards'],
+  },
   sounds: {
     move: [[700, 6]],
     launch: [[1300, 20]],
@@ -128,11 +133,11 @@ export function createGame(options = {}, { seed = 1 } = {}) {
     }
   }
 
-  function render(lcd) {
+  function render(lcd, language = 'pl') {
     lcd.clear();
     lcd.text(`S${fitNumber(lcd, score, 29)}`, 1, 1, SMALL);
     lcd.text(`L${level}`, 42, 1, { ...SMALL, align: 'center' });
-    lcd.text(`Ż${lives}`, 83, 1, { ...SMALL, align: 'right' });
+    lcd.text(`${language === 'en' ? 'HP' : 'Ż'}${lives}`, 83, 1, { ...SMALL, align: 'right' });
     lcd.line(0, 8, 83, 8);
     lcd.line(0, 8, 0, 47);
     lcd.line(83, 8, 83, 47);
@@ -156,6 +161,8 @@ export function createGame(options = {}, { seed = 1 } = {}) {
       bricks: bricks.map((brick) => ({ ...brick })),
     }),
     drainEvents: () => events.splice(0),
-    describe: () => `Wynik ${score}. Cegły ${bricks.length}. Życia ${lives}. Poziom ${level}.`,
+    describe: (language = 'pl') => language === 'en'
+      ? `Score ${score}. Bricks ${bricks.length}. Lives ${lives}. Level ${level}.`
+      : `Wynik ${score}. Cegły ${bricks.length}. Życia ${lives}. Poziom ${level}.`,
   };
 }

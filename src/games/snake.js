@@ -142,6 +142,14 @@ export const meta = {
   scoreKey: () => 'snake',
   repeatKeys: [],
   controls: ['2 4 6 8  kierunek', 'Zjadaj, unikaj ścian i siebie', 'Po 5 zjedzonych: bonus na czas'],
+  english: {
+    title: 'Snake',
+    options: {
+      level: { label: 'LEVEL' },
+      maze: { label: 'MAZE', format: (value) => (value === 0 ? 'NONE' : String(value)) },
+    },
+    controls: ['2 4 6 8  direction', 'Eat food; avoid walls and yourself', 'After 5 foods: a timed bonus'],
+  },
   sounds: {
     eat: [[1400, 35]],
     'bonus-spawn': [[1175, 45], [1568, 45], [1976, 70]],
@@ -425,6 +433,8 @@ export function createGame(options = {}, { seed = 1 } = {}) {
     isOver: () => over,
     getState,
     drainEvents: () => events.splice(0, events.length),
-    describe: () => `Wynik ${score}. Poziom ${level}.`,
+    describe: (language = 'pl') => language === 'en'
+      ? `Score ${score}. Level ${level}.`
+      : `Wynik ${score}. Poziom ${level}.`,
   };
 }

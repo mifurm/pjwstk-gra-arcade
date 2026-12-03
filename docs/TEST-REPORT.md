@@ -8,6 +8,7 @@ npm test                                  # unit tests
 npm run build && npm run test:e2e         # end-to-end tests on the built site
 E2E_BROWSER=webkit npm run test:e2e       # the whole suite in WebKit (about 6 min)
 E2E_BROWSER=webkit node --test --test-name-pattern='switching all fourteen|additional models|new handset|backlight|responsive' tests/e2e/arcade.e2e.mjs   # quick handset-only subset
+E2E_BROWSER=webkit node --test --test-name-pattern='English|language|accessibility: announcements|responsive' tests/e2e/arcade.e2e.mjs   # bilingual UI subset
 BASE_URL=https://mifurm.github.io/pjwstk-gra-arcade/ npm run test:e2e   # the same tests on the live site
 ```
 
@@ -28,9 +29,11 @@ BASE_URL=https://mifurm.github.io/pjwstk-gra-arcade/ npm run test:e2e   # the sa
 | Unit — Pairs (`tests/pairs.test.js`) | 2 | pass | 800 ms mismatch reveal, blocked duplicate/third flips, both board sizes can be won with attempt bonuses |
 | Unit — Minesweeper (`tests/minesweeper.test.js`) | 3 | pass | safe first-click neighbourhoods for every mine count, flood fill, adjacent counts, flags, correct/incorrect chording, wins and losses |
 | Unit — Sokoban (`tests/sokoban.test.js`) | 3 | pass | blocked pushes, undo, all five original puzzles are solvable, exact 600 ms level transitions, cumulative scoring, 64-move undo limit |
-| **Unit total** | **165** | **pass** | about 0.6 s |
-| End-to-end (Playwright / Chromium) on the built `dist/` | 26 | pass | all fourteen phones, 140 game/model touch combinations, 84 responsive layouts; see section 2 |
-| End-to-end (Playwright / WebKit), whole suite | 26 | pass | the same 26 scenarios in Safari's engine, including fourteen-model switching, persistence/overrides with the alphanumeric 6310i ID, key centres/focus/repeat, backlight palettes and all 84 responsive layouts |
+| Unit — localization (`tests/i18n.test.js`) | 4 | pass | language precedence/validation, state-preserving changes for every game, unchanged seeded continuation, every English option and HUD in strict LCD mode, translated game-over screens and shared records |
+| **Unit total** | **169** | **pass** | about 0.6 s |
+| End-to-end (Playwright / Chromium) on the built `dist/` | 29 | pass | all fourteen phones, 140 game/model touch combinations, complete English UI and 168 bilingual responsive layouts; see section 2 |
+| Focused bilingual UI (Playwright / WebKit) | 6 | pass | English page/model/game screens, state/settings preservation, language persistence and blocked storage, accessibility/mute, 168 layouts and tall side-panel regression |
+| Previous baseline — WebKit, whole suite before localization | 26 | pass | historical full-suite result for the fourteen-phone collection; not a claim that the current 29-test suite was rerun in WebKit |
 
 The original three-game cycle also included **mutation experiments** (hand-made faults in the rules: 72 for Snake, 44 for
 Tetris, about 44 for Wolf & Hare). Every mutant was caught; the experiments exposed two real bugs (below).
@@ -52,7 +55,7 @@ These historical experiments and the independent review in section 3 were not re
 12. Accessibility: live-region announcements, 16 labelled keys of at least 36 × 34 px on a phone, visible shape-following focus rings
     (on the 3310 Tab walks all 16 keys in reading order and exactly one ring is shown at a time), sound toggle remembered.
 13. Tab / Enter keep their normal meaning on a focused link (it opens in a new tab) while the keyboard still drives the phone afterwards.
-14. Responsive: six viewports × fourteen models = **84 layouts**. Phones fit ordinary screens, while taller new models on small screens
+14. Responsive: six viewports × fourteen models × two languages = **168 layouts**. Phones fit ordinary screens, while taller new models on small screens
     and all models in short landscape windows scroll rather than shrink below usable size. No horizontal overflow or clipped LCD;
     every key is ≥ 24 × 24 px and the LCD is ≥ 120 px wide.
 15. Fuzz: 1 500 random key events in each of all ten games with 4× speed produce no error.
@@ -75,11 +78,19 @@ These historical experiments and the independent review in section 3 were not re
 25. The green, grey, blue and ice palettes use at most three canvas colours and preserve exactly the same 84 × 48 menu pixels.
 26. The phone's position does not depend on the side panel: in a 1280 × 720 window it stays inside the window even when the panel is made
     300 px taller (as a longer description or a wider system font does), the panel growing does not move it, and in a 1600 × 1400 window it
-    is still centred (3310, 6310 and 6310i; mutation-checked: with the previous CSS it fails at `158.3-854.3 of 720 px`).
+    is still centred (3310, 6310 and 6310i in both languages; mutation-checked before localization: with the previous CSS it fails at `158.3-854.3 of 720 px`).
+27. English translates page/title/meta text, every phone option/description/hint, keypad accessibility labels, the game catalogue
+    and all ten games' start/pause screens; no visible Polish control/help copy remains (language names are intentionally autonyms).
+28. Language changes preserve an active Pairs game, its non-default options, pause, finished Tetris state, model, mute and saved record.
+    The settings and record remain correct after a reload.
+29. The saved language survives reloads; a Polish URL override does not replace saved English; unsupported URL/stored values are safe.
+    The English UI and language switching also work when `localStorage` is blocked.
 
-Current fourteen-phone run against `dist/`: **26 / 26 passed in about 85 s** (3 tests in parallel), using Chromium.
-The **whole suite also passed in WebKit: 26 / 26 in about 6 minutes** (`E2E_BROWSER=webkit`).
-All **165 unit tests** also passed. The deployment workflow runs the same end-to-end suite twice, on the built site before
+Current bilingual run against `dist/`: **29 / 29 passed in about 84 s** (3 tests in parallel), using Chromium.
+The **six focused WebKit checks passed in about 44 s**. Before localization, the whole 26-test suite passed in WebKit in about 6 minutes.
+All **169 unit tests** also passed. Startup copy and the first LCD frame are initialized before exposing the app's ready hook;
+language copy is not rebuilt on every animation frame, and the localized mute button updates immediately on click.
+The deployment workflow runs the same end-to-end suite twice, on the built site before
 publishing and against the live URL afterwards (see `.github/workflows/deploy.yml`).
 
 **Found by the deployment pipeline.** The first CI run of the 8110 / 6310i commit failed on the Linux runner at `laptop-6310i` (the

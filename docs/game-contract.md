@@ -7,6 +7,8 @@ pause, game-over screens, records, sound and timing; a game only simulates and d
 Phone profiles and backlight palettes live in `src/skins.js`; games must not depend on the selected handset.
 Profiles can name a shared static `artwork` chassis: the 6310i reuses the 6310 geometry, with its own colour theme and palette.
 Changing models preserves the same canvas, buttons, framebuffer and game instance.
+The shell also supports Polish (`pl`, default) and English (`en`). `createPhone({ language })` sets the initial language;
+`phone.setLanguage(language)` changes only display copy and the announcement, never the game or its stored settings.
 
 ```js
 import { createRng } from '../rng.js';
@@ -25,6 +27,7 @@ export function createGame(options = {}, { seed = 1 } = {}) { /* returns a game 
 | `scoreKey`   | `(options) => 'snake'`                           | key under which the record is stored |
 | `repeatKeys` | `['4', '6', '8']`                                | keypad keys that auto-repeat while held (keyboard repeat and touch-and-hold) |
 | `controls`   | `['2 4 6 8  kierunek']`                          | Polish help lines shown under the phone |
+| `english`    | `{ title, options: { level: { label: 'LEVEL' } }, controls }` | English display copy. Supply an entry for every option ID; overrides may change `label` and `format`, not IDs, values or defaults. Required to use the game in English |
 | `sounds`     | `{ eat: [[1400, 35]] }`                          | event `type` → tone pattern `[[frequencyHz, durationMs], …]` (0 Hz = rest) |
 
 ## `createGame(options, { seed })` → game
@@ -36,12 +39,12 @@ randomness source, `createRng(seed)`.
 |-------------------|----------|
 | `update(dtMs)`    | advance the simulation by `dtMs` (0 < dt ≤ 100) using internal accumulators. **Frame-rate independent:** advancing 5 000 ms in 16 ms frames and in 100 ms frames (no input) must give the same state. No-op when the game is over |
 | `input(key)`      | `key` is a keypad key: `'0'`…`'9'`, `'*'`, `'#'`. Unknown keys are ignored. No-op when over |
-| `render(lcd)`     | draw the **whole** frame into the 84×48 `lcd` (`lcd.clear()` first) using only `lcd` primitives — no canvas, DOM, `fillText` |
+| `render(lcd, language = 'pl')` | draw the **whole** frame into the 84×48 `lcd` (`lcd.clear()` first) using only `lcd` primitives — no canvas, DOM, `fillText`. Translate any HUD wording for `en`; language must not affect simulation state |
 | `getScore()`      | current score (integer) |
 | `isOver()`        | `true` once the game has ended; stays `true` |
 | `getState()`      | deep-copied, JSON-serialisable snapshot (shape per game below). Mutating it must not affect the game |
 | `drainEvents()`   | returns and clears the events `[{ type, … }]` emitted since the previous call (used for sound and tests) |
-| `describe()`      | short Polish sentence for screen readers, e.g. `'Wynik 21. Poziom 3.'` |
+| `describe(language = 'pl')` | short sentence for screen readers in the requested language, e.g. `'Wynik 21. Poziom 3.'` / `'Score 21. Level 3.'` |
 
 Pause, the pause/game-over overlays, high scores and restarting (= creating a new game) are **not** the game's job.
 The shell stops calling `update()` while paused.
@@ -57,6 +60,8 @@ The shell stops calling `update()` while paused.
    top of gameplay, no clutter. Compare ASCII dumps (`lcd.toAscii()`) before declaring a layout done.
 5. Games never read each other and never import the shell.
 6. Use the shared `fitNumber(lcd, value, maxWidth)` from `src/lcd.js` for bounded small-font score slots.
+7. Polish remains the default for direct `render()`/`describe()` calls. Both languages must fit the strict LCD, including every
+   option value and the English ampersand in “Wolf & Hare”. Do not localize game IDs, state fields, seeds or storage keys.
 
 ## `getState()` shapes (the page's e2e bots and the tests rely on these names)
 

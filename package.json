@@ -1,7 +1,7 @@
 {
   "name": "3310-arcade",
   "version": "2.0.0",
-  "description": "Ten retro games on fourteen classic Nokia phone skins including the Matrix 8110 and 6310i",
+  "description": "Ten retro games in English and Polish on fourteen classic Nokia phone skins",
   "private": true,
   "type": "module",
   "engines": {

@@ -1,5 +1,6 @@
 import { createAudio } from './audio.js';
 import { GAMES } from './games/index.js';
+import { getSkinText, getText, localizeGameMeta, resolveLanguage } from './i18n.js';
 import { keyFromKeyboardEvent } from './keys.js';
 import { createLcd, HEIGHT, WIDTH } from './lcd.js';
 import { createPhone } from './phone.js';
@@ -101,32 +102,41 @@ const soundButton = document.querySelector('#sound');
 const storage = createStorage(browserStorage());
 const audio = createAudio({ storage });
 const seed = pageSeed();
-const phone = createPhone({ games: GAMES, storage, seed });
+let language = resolveLanguage(new URLSearchParams(location.search).get('lang'), storage.getString('language'));
+const phone = createPhone({ games: GAMES, storage, seed, language });
 const lcd = createLcd();
 const view = createLcdView(canvas, lcd);
 
 // The same buttons and framebuffer survive every model change; only their artwork, labels and palette change.
 const skinSelect = document.querySelector('#phone-model');
 const phoneElement = document.querySelector('#phone');
+const languageSelect = document.querySelector('#language');
+const polishModelLabels = new Map([...skinSelect.options].map((option) => [option.value, option.textContent]));
+
+function showSkinText(skin) {
+  const copy = getText(language);
+  const modelText = getSkinText(skin, language);
+  phoneElement.setAttribute('aria-label', copy.page.phone(skin.id));
+  document.querySelector('#model-name').textContent = `Nokia ${skin.id}`;
+  document.querySelector('#model-detail').textContent = `${skin.year} · ${modelText.detail}`;
+  document.querySelector('#model-hint').textContent = modelText.hint;
+  const keys = {
+    select: skin.controls === 'navi' ? copy.keys.navi : copy.keys.leftSoft,
+    back: skin.controls === 'navi' ? copy.keys.clear : copy.keys.rightSoft,
+    up: skin.controls === 'roller' ? copy.keys.rollerUp : copy.keys.up,
+    down: skin.controls === 'roller' ? copy.keys.rollerDown : copy.keys.down,
+  };
+  for (const [key, label] of Object.entries(keys)) {
+    phoneElement.querySelector(`[data-key="${key}"]`).setAttribute('aria-label', label);
+  }
+}
 
 function showSkin(model) {
   const skin = PHONE_SKINS.find((entry) => entry.id === model);
   if (!skin) throw new Error(`Unknown phone model: ${model}`);
   skinSelect.value = model;
   phoneElement.dataset.model = model;
-  phoneElement.setAttribute('aria-label', `Telefon w stylu Nokia ${model}`);
-  document.querySelector('#model-name').textContent = `Nokia ${model}`;
-  document.querySelector('#model-detail').textContent = `${skin.year} · ${skin.detail}`;
-  document.querySelector('#model-hint').textContent = skin.hint;
-  const keys = {
-    select: skin.controls === 'navi' ? 'Klawisz Navi: wybierz, pauza' : 'Lewy klawisz funkcyjny: wybierz, pauza',
-    back: skin.controls === 'navi' ? 'Klawisz C: wstecz, pauza' : 'Prawy klawisz funkcyjny: wstecz, pauza',
-    up: skin.controls === 'roller' ? 'Rolka Navi: przewiń w górę' : 'Przewiń w górę',
-    down: skin.controls === 'roller' ? 'Rolka Navi: przewiń w dół' : 'Przewiń w dół',
-  };
-  for (const [key, label] of Object.entries(keys)) {
-    phoneElement.querySelector(`[data-key="${key}"]`).setAttribute('aria-label', label);
-  }
+  showSkinText(skin);
   applySkinArtwork(phoneElement, skin);
   view.setColors(LCD_COLORS[skin.lcd]);
 }
@@ -151,7 +161,45 @@ function keyedItem(keys, description) {
   return item;
 }
 
-gameList.replaceChildren(...GAMES.map((entry, i) => keyedItem(String((i + 1) % 10), entry.meta.title)));
+function showPageLanguage() {
+  const copy = getText(language);
+  document.documentElement.lang = language;
+  document.title = copy.page.title;
+  document.querySelector('meta[name="description"]').content = copy.page.description;
+  languageSelect.value = language;
+  for (const [attribute, target] of [['data-i18n', null], ['data-i18n-label', 'aria-label']]) {
+    for (const node of document.querySelectorAll(`[${attribute}]`)) {
+      const key = node.getAttribute(attribute);
+      const value = copy.page[key];
+      if (typeof value !== 'string') throw new Error(`Missing page translation: ${language}.${key}`);
+      if (target) node.setAttribute(target, value);
+      else node.textContent = value;
+    }
+  }
+  for (const [key, label] of Object.entries(copy.keys.digits)) {
+    phoneElement.querySelector(`[data-key="${key}"]`).setAttribute('aria-label', label);
+  }
+  for (const skin of PHONE_SKINS) {
+    const option = [...skinSelect.options].find((entry) => entry.value === skin.id);
+    option.textContent = language === 'pl'
+      ? polishModelLabels.get(skin.id)
+      : `Nokia ${skin.id} · ${skin.year} · ${getSkinText(skin, language).name}`;
+  }
+  gameList.replaceChildren(...GAMES.map((entry, i) => keyedItem(String((i + 1) % 10), localizeGameMeta(entry.meta, language).title)));
+  showSkinText(PHONE_SKINS.find((entry) => entry.id === skinSelect.value));
+  showSoundState();
+}
+
+languageSelect.addEventListener('change', () => {
+  const next = languageSelect.value;
+  phone.setLanguage(next);
+  language = next;
+  storage.setString('language', language);
+  showPageLanguage();
+  syncInterface();
+  phone.render(lcd);
+  view.draw(lcd);
+});
 
 function syncInterface() {
   for (const pattern of phone.drainSounds()) audio.play(pattern);
@@ -253,7 +301,8 @@ window.addEventListener('keydown', (event) => {
 
 // ---- sound toggle ----------------------------------------------------------------------------
 function showSoundState() {
-  soundButton.textContent = audio.enabled ? 'Dźwięk: wł.' : 'Dźwięk: wył.';
+  const copy = getText(language).page;
+  soundButton.textContent = audio.enabled ? copy.soundOn : copy.soundOff;
   soundButton.setAttribute('aria-pressed', String(audio.enabled));
 }
 
@@ -266,7 +315,6 @@ soundButton.addEventListener('click', (event) => {
   }
   if (event.detail > 0) soundButton.blur();
 });
-showSoundState();
 
 // ---- loop ------------------------------------------------------------------------------------
 let previous = 0;
@@ -307,6 +355,11 @@ function watchPixelRatio() {
 }
 watchPixelRatio();
 
+showPageLanguage();
+syncInterface();
+phone.render(lcd);
+view.draw(lcd);
+
 // Read-only hooks for the end-to-end tests and for debugging.
 window.__arcade = Object.freeze({
   seed,
@@ -315,5 +368,4 @@ window.__arcade = Object.freeze({
   lcd: () => lcd.toAscii(),
 });
 
-syncInterface();
 requestAnimationFrame(frame);

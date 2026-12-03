@@ -47,6 +47,11 @@ niezgodnie z oryginałem (ściany w Wężu, układ planszy w „Wilku i Zającu�
 - **Rekordy** są zapamiętywane w `localStorage` (osobno dla gry, a w Wilku i Zającu — osobno dla trybu A i B).
 - **Dźwięk:** krótkie sygnały „piezo” (Web Audio, fala prostokątna), z przełącznikiem wł./wył. (domyślnie włączony,
   odtwarzany dopiero po pierwszym geście użytkownika).
+- **Język:** polski (domyślny) i angielski, wybierane przez „Język / Language”. Tłumaczenie obejmuje stronę, opisy modeli,
+  nazwy/opcje/pomoc gier, menu i napisy LCD, ustawienia dźwięku oraz etykiety i komunikaty dla czytników ekranu.
+  Preferencja jest zapisywana osobno jako `arcade3310:language`; `?lang=en` / `?lang=pl` wybiera język na jedną wizytę bez
+  nadpisywania preferencji. Nieobsługiwane wartości są ignorowane. Zmiana języka nie resetuje gry, czasu, ziarna, wyniku,
+  opcji, pauzy ani dźwięku. Identyfikatory gier i rekordy są wspólne dla obu języków.
 - **Determinizm:** cała losowość pochodzi z generatora z ziarnem (`?seed=123` w adresie), co umożliwia powtarzalne testy.
 - **Czego NIE ma:** żadnych zasobów oryginalnych (ROM-ów, grafik, melodii); nazwa „Nokia” i kształt obudowy służą wyłącznie
   jako nieoficjalny hołd fanowski, bez logo „Connecting People”.

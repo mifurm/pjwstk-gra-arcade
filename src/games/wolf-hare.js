@@ -13,6 +13,11 @@ export const meta = {
   scoreKey: (options = {}) => `wolf-hare-${options.mode === 'B' ? 'B' : 'A'}`,
   repeatKeys: [],
   controls: ['1 3 7 9  wilk w róg ekranu', '4 6  w lewo / w prawo', '2 8  kosz wyżej / niżej'],
+  english: {
+    title: 'Wolf & Hare',
+    options: { mode: { label: 'MODE' } },
+    controls: ['1 3 7 9  move wolf to a corner', '4 6  move left / right', '2 8  raise / lower basket'],
+  },
   sounds: {
     tick: [[1100, 8]],
     catch: [[1500, 45]],
@@ -453,6 +458,8 @@ export function createGame(options = {}, { seed = 1 } = {}) {
       events = [];
       return drained;
     },
-    describe: () => `Wynik ${score}. Kary ${formatPenalty(penalty)}.`,
+    describe: (language = 'pl') => language === 'en'
+      ? `Score ${score}. Penalties ${penalty}.`
+      : `Wynik ${score}. Kary ${formatPenalty(penalty)}.`,
   };
 }

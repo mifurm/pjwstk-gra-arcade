@@ -41,6 +41,11 @@ export const meta = {
   scoreKey: () => 'sokoban',
   repeatKeys: ['2', '4', '6', '8'],
   controls: ['2 4 6 8  ruch / pchnij skrzynię', '*  cofnij ruch (do 64 ruchów)', 'Ustaw wszystkie skrzynie na celach'],
+  english: {
+    title: 'Sokoban',
+    options: { level: { label: 'LEVEL' } },
+    controls: ['2 4 6 8  move / push a box', '*  undo (up to 64 moves)', 'Push every box onto a goal'],
+  },
   sounds: {
     move: [[700, 6]],
     push: [[500, 20]],
@@ -123,10 +128,11 @@ export function createGame(options = {}) {
     }
   }
 
-  function render(lcd) {
+  function render(lcd, language = 'pl') {
     lcd.clear();
-    lcd.text(`E${level}`, 1, 1, SMALL);
-    lcd.text(clearIn > 0 ? 'ETAP OK' : `R${fitNumber(lcd, moves, 19)}`, 42, 1, { ...SMALL, align: 'center' });
+    lcd.text(`${language === 'en' ? 'L' : 'E'}${level}`, 1, 1, SMALL);
+    const status = clearIn > 0 ? (language === 'en' ? 'SOLVED' : 'ETAP OK') : `${language === 'en' ? 'M' : 'R'}${fitNumber(lcd, moves, 19)}`;
+    lcd.text(status, 42, 1, { ...SMALL, align: 'center' });
     lcd.text(`S${fitNumber(lcd, score, 19)}`, 83, 1, { ...SMALL, align: 'right' });
     lcd.line(0, 8, 83, 8);
     for (let i = 0; i < layout().walls.length; i += 1) {
@@ -161,6 +167,8 @@ export function createGame(options = {}) {
       goals: layout().goals.map((goal) => ({ ...goal })), walls: [...layout().walls], canUndo: !over && clearIn === 0 && history.length > 0,
     }),
     drainEvents: () => events.splice(0),
-    describe: () => `Etap ${level}. Ruchy ${moves}. Skrzynie na celach ${placed()} z ${boxes.length}. Wynik ${score}.`,
+    describe: (language = 'pl') => language === 'en'
+      ? `Level ${level}. Moves ${moves}. Boxes on goals ${placed()} of ${boxes.length}. Score ${score}.`
+      : `Etap ${level}. Ruchy ${moves}. Skrzynie na celach ${placed()} z ${boxes.length}. Wynik ${score}.`,
   };
 }

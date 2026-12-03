@@ -5,6 +5,8 @@
 // 'pause', and the direction intents 'up', 'down', 'left', 'right' (arrow keys / the scroll key).
 // Inside a game the directions are the classic phone keys 2 (up), 8 (down), 4 (left), 6 (right).
 
+import { getText, localizeGameMeta } from './i18n.js';
+
 const DIRECTION_KEYS = { up: '2', down: '8', left: '4', right: '6' };
 const GAME_KEYS = new Set('0123456789*#'.split(''));
 const MAX_FRAME_MS = 100;
@@ -24,7 +26,7 @@ export const SHELL_SOUNDS = {
 const ARROW_LEFT = ['..#', '.##', '###', '.##', '..#'];
 const ARROW_RIGHT = ['#..', '##.', '###', '##.', '#..'];
 
-export function createPhone({ games, storage, seed = 1 }) {
+export function createPhone({ games, storage, seed = 1, language = 'pl' }) {
   if (games.some((entry) => entry.meta.options.length > 2)) {
     throw new Error('The start screen has room for at most two options per game');
   }
@@ -39,6 +41,9 @@ export function createPhone({ games, storage, seed = 1 }) {
   let runCount = 0;
   let queue = [];
   let announcement = { id: 0, text: '' };
+  let text = getText(language).shell;
+  let displayMeta = games.map((entry) => localizeGameMeta(entry.meta, language));
+  const currentMeta = () => displayMeta[menuIndex];
 
   const emit = (type, extra = {}) => queue.push({ source: 'shell', type, ...extra });
   const say = (text) => {
@@ -65,7 +70,7 @@ export function createPhone({ games, storage, seed = 1 }) {
 
   // ---- transitions ---------------------------------------------------------------------------
   function sayMenu() {
-    say(`Menu gier. ${games[menuIndex].meta.title}, pozycja ${menuIndex + 1} z ${games.length}.`);
+    say(text.menuAnnouncement(displayMeta[menuIndex].title, menuIndex + 1, games.length));
   }
 
   function openMenu(silent = false) {
@@ -82,7 +87,7 @@ export function createPhone({ games, storage, seed = 1 }) {
     startRow = 0;
     screen = 'start';
     emit('select');
-    say(`${current.meta.title}. Nowa gra.`);
+    say(text.startAnnouncement(currentMeta().title));
   }
 
   function startGame() {
@@ -93,19 +98,19 @@ export function createPhone({ games, storage, seed = 1 }) {
     best = 0;
     screen = 'play';
     emit('start');
-    say(`${current.meta.title}. Start.`);
+    say(text.playAnnouncement(currentMeta().title));
   }
 
   function pause() {
     screen = 'pause';
     emit('pause');
-    say('Pauza.');
+    say(text.pausedAnnouncement);
   }
 
   function resume() {
     screen = 'play';
     emit('resume');
-    say('Wznowiono.');
+    say(text.resumedAnnouncement);
   }
 
   // Stores the best score of the run as the record when it beats the old one. The best score, not the final one:
@@ -125,7 +130,7 @@ export function createPhone({ games, storage, seed = 1 }) {
     result = { score, best: reached, previous, record: Math.max(previous, reached), isNewRecord };
     screen = 'over';
     if (isNewRecord) emit('record');
-    say(`Koniec gry. Wynik ${score}.${isNewRecord ? ' Nowy rekord!' : ''}`);
+    say(text.overAnnouncement(score, isNewRecord));
   }
 
   function collectGameEvents() {
@@ -141,7 +146,8 @@ export function createPhone({ games, storage, seed = 1 }) {
     options[option.id] = option.values[(index + delta + option.values.length) % option.values.length];
     storage.setString(`options:${current.meta.id}`, JSON.stringify(options));
     emit('move');
-    say(`${option.label} ${optionText(option, options[option.id])}.`);
+    const displayed = currentMeta().options[row - 1];
+    say(`${displayed.label} ${optionText(displayed, options[option.id])}.`);
   }
 
   // ---- input ---------------------------------------------------------------------------------
@@ -160,10 +166,10 @@ export function createPhone({ games, storage, seed = 1 }) {
 
   function sayRow() {
     if (startRow === 0) {
-      say('Nowa gra.');
+      say(text.newGameAnnouncement);
       return;
     }
-    const option = current.meta.options[startRow - 1];
+    const option = currentMeta().options[startRow - 1];
     say(`${option.label} ${optionText(option, options[option.id])}.`);
   }
 
@@ -214,7 +220,7 @@ export function createPhone({ games, storage, seed = 1 }) {
           screen = 'start';
           game = null;
           emit('back');
-          say(`${current.meta.title}. Nowa gra.`);
+          say(text.startAnnouncement(currentMeta().title));
         }
         break;
       case 'over':
@@ -222,7 +228,7 @@ export function createPhone({ games, storage, seed = 1 }) {
         else if (key === 'back') {
           screen = 'start';
           emit('back');
-          say(`${current.meta.title}. Nowa gra.`);
+          say(text.startAnnouncement(currentMeta().title));
         }
         break;
       default:
@@ -280,23 +286,23 @@ export function createPhone({ games, storage, seed = 1 }) {
     lcd.clear();
     drawSignal(lcd, 2, 1);
     drawBattery(lcd, 71, 1);
-    lcd.text('GRY', 42, 1, { align: 'center' });
+    lcd.text(text.games, 42, 1, { align: 'center' });
 
     const first = Math.min(Math.max(0, menuIndex - VISIBLE_ROWS + 1), Math.max(0, games.length - VISIBLE_ROWS));
     games.slice(first, first + VISIBLE_ROWS).forEach((entry, row) => {
-      drawRow(lcd, 10 + row * 9, first + row === menuIndex, `${first + row + 1} ${entry.meta.title}`);
+      drawRow(lcd, 10 + row * 9, first + row === menuIndex, `${first + row + 1} ${displayMeta[first + row].title}`);
     });
-    lcd.text('WYBIERZ', 42, 39, { align: 'center' });
+    lcd.text(text.select, 42, 39, { align: 'center' });
   }
 
   function renderStart(lcd) {
     lcd.clear();
-    lcd.text(current.meta.title, 42, 1, { align: 'center' });
-    drawRow(lcd, 10, startRow === 0, 'NOWA GRA');
-    current.meta.options.forEach((option, i) => {
+    lcd.text(currentMeta().title, 42, 1, { align: 'center' });
+    drawRow(lcd, 10, startRow === 0, text.newGame);
+    currentMeta().options.forEach((option, i) => {
       drawRow(lcd, 19 + i * 9, startRow === i + 1, option.label, { text: optionText(option, options[option.id]) });
     });
-    drawFitted(lcd, `REKORD ${recordOf()}`, 42, 39, 80, 'center');
+    drawFitted(lcd, `${text.best} ${recordOf()}`, 42, 39, 80, 'center');
   }
 
   function box(lcd, x, y, width, height) {
@@ -314,19 +320,19 @@ export function createPhone({ games, storage, seed = 1 }) {
   function renderPause(lcd) {
     lcd.clear();
     box(lcd, 6, 5, 72, 38);
-    lcd.text('PAUZA', 42, 9, { align: 'center' });
-    drawFitted(lcd, `WYNIK ${game.getScore()}`, 42, 18, 62, 'center');
-    hint(lcd, 'NAVI  DALEJ', 28);
-    hint(lcd, 'C  WYJDŹ', 34);
+    lcd.text(text.paused, 42, 9, { align: 'center' });
+    drawFitted(lcd, `${text.score} ${game.getScore()}`, 42, 18, 62, 'center');
+    hint(lcd, text.resumeHint, 28);
+    hint(lcd, text.quitHint, 34);
   }
 
   function renderOver(lcd) {
     lcd.clear();
     box(lcd, 4, 3, 76, 42);
-    lcd.text('KONIEC GRY', 42, 8, { align: 'center' });
-    drawFitted(lcd, `WYNIK ${result.score}`, 42, 17, 66, 'center');
-    drawFitted(lcd, result.isNewRecord ? 'NOWY REKORD!' : `REKORD ${result.record}`, 42, 26, 66, 'center');
-    hint(lcd, 'NAVI  JESZCZE RAZ', 36);
+    lcd.text(text.gameOver, 42, 8, { align: 'center' });
+    drawFitted(lcd, `${text.score} ${result.score}`, 42, 17, 66, 'center');
+    drawFitted(lcd, result.isNewRecord ? text.newBest : `${text.best} ${result.record}`, 42, 26, 66, 'center');
+    hint(lcd, text.replayHint, 36);
   }
 
   function render(lcd) {
@@ -334,22 +340,22 @@ export function createPhone({ games, storage, seed = 1 }) {
     else if (screen === 'start') renderStart(lcd);
     else if (screen === 'pause') renderPause(lcd);
     else if (screen === 'over') renderOver(lcd);
-    else game.render(lcd);
+    else game.render(lcd, language);
   }
 
   // ---- information for the page --------------------------------------------------------------
   function getLabel() {
     switch (screen) {
       case 'menu':
-        return `Ekran telefonu: menu gier, wybrana gra ${games[menuIndex].meta.title}.`;
+        return text.menuLabel(displayMeta[menuIndex].title);
       case 'start':
-        return `Ekran telefonu: ${current.meta.title}, ekran startowy.`;
+        return text.startLabel(currentMeta().title);
       case 'play':
-        return `Ekran telefonu: ${current.meta.title}. ${game.describe()}`;
+        return text.playLabel(currentMeta().title, game.describe(language));
       case 'pause':
-        return `Ekran telefonu: ${current.meta.title}, pauza. ${game.describe()}`;
+        return text.pauseLabel(currentMeta().title, game.describe(language));
       default:
-        return `Ekran telefonu: ${current.meta.title}, koniec gry. Wynik ${result.score}.`;
+        return text.overLabel(currentMeta().title, result.score);
     }
   }
 
@@ -357,19 +363,19 @@ export function createPhone({ games, storage, seed = 1 }) {
     switch (screen) {
       case 'menu':
         return [
-          '↑ ↓  wybór gry',
-          'Enter  otwórz',
-          `${games.length <= 3 ? games.map((_, i) => i + 1).join(' ') : `1-${Math.min(9, games.length)}`}  skrót`,
-          ...(games.length >= 10 ? ['0  dziesiąta gra'] : []),
+          text.chooseHelp,
+          text.openHelp,
+          `${games.length <= 3 ? games.map((_, i) => i + 1).join(' ') : `1-${Math.min(9, games.length)}`}  ${text.shortcutHelp}`,
+          ...(games.length >= 10 ? [text.tenthHelp] : []),
         ];
       case 'start':
-        return ['↑ ↓  wiersz', '← →  zmiana opcji', 'Enter  start / zmień', 'Esc  wstecz'];
+        return [...text.startHelp];
       case 'play':
-        return [...current.meta.controls, 'Enter  pauza'];
+        return [...currentMeta().controls, text.pauseHelp];
       case 'pause':
-        return ['Enter  wznów', 'Esc  wyjdź do ekranu startowego'];
+        return [...text.pausedHelp];
       default:
-        return ['Enter  jeszcze raz', 'Esc  wyjdź do ekranu startowego'];
+        return [...text.overHelp];
     }
   }
 
@@ -409,6 +415,15 @@ export function createPhone({ games, storage, seed = 1 }) {
     };
   }
 
+  function setLanguage(next) {
+    const nextText = getText(next).shell;
+    const nextMeta = games.map((entry) => localizeGameMeta(entry.meta, next));
+    language = next;
+    text = nextText;
+    displayMeta = nextMeta;
+    say(getLabel());
+  }
+
   sayMenu();
 
   return {
@@ -416,6 +431,7 @@ export function createPhone({ games, storage, seed = 1 }) {
     update,
     render,
     autoPause,
+    setLanguage,
     isRepeatable,
     getLabel,
     getHelp,

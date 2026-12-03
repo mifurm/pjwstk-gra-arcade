@@ -8,6 +8,7 @@ import { join, resolve } from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { chromium, firefox, webkit } from 'playwright';
 import { GAMES } from '../../src/games/index.js';
+import { getSkinText, getText } from '../../src/i18n.js';
 import { LCD_COLORS, PHONE_SKINS } from '../../src/skins.js';
 import { startServer } from '../../scripts/serve.mjs';
 
@@ -42,7 +43,7 @@ after(async () => {
 });
 
 // ---- helpers ------------------------------------------------------------------------------------
-async function open({ seed = 1, timescale = 1, viewport = { width: 1280, height: 800 }, dpr = 1, touch = false, skin = null } = {}) {
+async function open({ seed = 1, timescale = 1, viewport = { width: 1280, height: 800 }, dpr = 1, touch = false, skin = null, language = null } = {}) {
   const context = await browser.newContext({ viewport, deviceScaleFactor: dpr, hasTouch: touch, isMobile: touch && ENGINE_NAME !== 'firefox' });
   const page = await context.newPage();
   const problems = [];
@@ -50,7 +51,7 @@ async function open({ seed = 1, timescale = 1, viewport = { width: 1280, height:
   page.on('pageerror', (error) => problems.push(`pageerror: ${error}`));
   page.on('requestfailed', (request) => problems.push(`request failed: ${request.url()}`));
   page.on('response', (response) => response.status() >= 400 && problems.push(`${response.status()} ${response.url()}`));
-  const query = `?seed=${seed}${timescale > 1 ? `&timescale=${timescale}` : ''}${skin ? `&phone=${skin}` : ''}`;
+  const query = `?seed=${seed}${timescale > 1 ? `&timescale=${timescale}` : ''}${skin ? `&phone=${skin}` : ''}${language ? `&lang=${language}` : ''}`;
   await page.goto(`${baseUrl}${query}`, { waitUntil: 'load' });
   await page.waitForFunction(() => window.__arcade !== undefined);
   return { page, context, problems, close: () => context.close() };
@@ -95,7 +96,7 @@ const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 describe('Nokia 3310 arcade (end to end)', { concurrency: 3 }, () => {
   test('all assets are served with the right types, and a live run serves the expected commit', async () => {
     const context = await browser.newContext();
-    const files = ['', 'styles.css', 'src/main.js', 'src/phone.js', 'src/skins.js', 'src/lcd.js', 'src/font.js', 'src/rng.js', 'src/audio.js', 'src/storage.js', 'src/keys.js', 'src/games/index.js', ...GAMES.map((entry) => `src/games/${entry.meta.id}.js`)];
+    const files = ['', 'styles.css', 'src/main.js', 'src/phone.js', 'src/skins.js', 'src/i18n.js', 'src/lcd.js', 'src/font.js', 'src/rng.js', 'src/audio.js', 'src/storage.js', 'src/keys.js', 'src/games/index.js', ...GAMES.map((entry) => `src/games/${entry.meta.id}.js`)];
     for (const file of files) {
       const response = await context.request.get(`${baseUrl}${file}?cb=${Date.now()}`);
       assert.equal(response.status(), 200, `${file || 'index'} -> ${response.status()}`);
@@ -182,6 +183,127 @@ describe('Nokia 3310 arcade (end to end)', { concurrency: 3 }, () => {
     assert.equal((await snap(page)).gameId, 'sokoban', 'scrolling also reaches game 10');
     assert.deepEqual(problems, []);
     await close();
+  });
+
+  test('English translates the page, every phone description and all ten game screens', async () => {
+    const { page, problems, close } = await open({ language: 'en', skin: '6310i', dpr: 2 });
+    assert.equal(await page.locator('html').getAttribute('lang'), 'en');
+    assert.equal(await page.locator('#language').inputValue(), 'en');
+    assert.match(await page.title(), /14 phones/);
+    assert.match(await page.locator('#help-title').innerText(), /^controls$/i);
+    assert.equal(await page.locator('#sound').innerText(), 'Sound: on');
+    assert.equal(await page.locator('.side').getAttribute('aria-label'), 'Help and settings');
+    assert.match(await page.locator('.fineprint').first().innerText(), /After pressing Tab/);
+    for (const skin of PHONE_SKINS) {
+      await page.getByLabel('Phone model', { exact: true }).selectOption(skin.id);
+      assert.equal(await page.locator('#phone').getAttribute('aria-label'), `Nokia ${skin.id}-style phone`);
+      assert.equal(await page.locator('#model-hint').innerText(), getSkinText(skin, 'en').hint);
+      assert.equal(await page.locator('#model-detail').innerText(), `${skin.year} · ${getSkinText(skin, 'en').detail}`);
+      for (const [key, label] of Object.entries(getText('en').keys.digits)) {
+        assert.equal(await page.locator(`[data-key="${key}"]`).getAttribute('aria-label'), label);
+      }
+    }
+    await page.locator('.catalog summary').click();
+    assert.deepEqual(await page.locator('#games li span').allTextContents(), GAMES.map((entry) => entry.meta.english.title));
+    await page.locator('.catalog summary').evaluate((node) => node.blur());
+    for (const [i, [digit]] of MENU_GAMES.entries()) {
+      await press(page, digit);
+      assert.ok((await page.locator('#lcd').getAttribute('aria-label')).includes(GAMES[i].meta.english.title));
+      await press(page, 'Enter', 'p');
+      assert.equal((await snap(page)).screen, 'pause');
+      assert.match(await page.locator('#lcd').getAttribute('aria-label'), /paused/);
+      assert.match(await page.locator('#lcd').getAttribute('aria-label'), /Score/);
+      await press(page, 'Escape', 'Escape');
+    }
+    assert.doesNotMatch(await page.locator('body').innerText(), /Sterowanie|Wygląd telefonu|Dźwięk:|Po naciśnięciu/);
+    await shot(page, '14-english-menu');
+    assert.deepEqual(problems, []);
+    await close();
+  });
+
+  test('language changes preserve active, paused and finished games, options, phone, sound and records', async () => {
+    const { page, problems, close } = await open({ skin: '8110' });
+    await page.locator('#sound').click();
+    await press(page, '8');
+    await configure(page, [[1, 'ArrowRight', 1]]);
+    await press(page, 'Enter', 'Space');
+    const playing = await snap(page);
+    assert.equal(playing.options.pairs, 8);
+    assert.equal(playing.state.faceUp.length, 1);
+    for (const language of ['en', 'pl', 'en']) {
+      await page.locator('#language').selectOption(language);
+      assert.deepEqual(await snap(page), playing, 'an active untimed game is not restarted or sent a key');
+      assert.equal(await page.locator('#phone-model').inputValue(), '8110');
+      assert.equal(await page.locator('#sound').getAttribute('aria-pressed'), 'false');
+    }
+    assert.equal(await page.locator('#sound').innerText(), 'Sound: off');
+    await page.locator('[data-key="select"]').click();
+    const paused = await snap(page);
+    for (const language of ['pl', 'en']) {
+      await page.locator('#language').selectOption(language);
+      assert.deepEqual(await snap(page), paused);
+      assert.match(await page.locator('#lcd').getAttribute('aria-label'), language === 'en' ? /paused/ : /pauza/);
+    }
+    await shot(page, '15-english-pause');
+    await page.locator('[data-key="back"]').click();
+    await page.locator('[data-key="back"]').click();
+    await start(page, '2');
+    for (let i = 0; i < 50 && (await snap(page)).screen !== 'over'; i += 1) await press(page, 'Space');
+    const ended = await snap(page);
+    assert.equal(ended.screen, 'over');
+    assert.ok(ended.record > 0);
+    for (const language of ['pl', 'en']) {
+      await page.locator('#language').selectOption(language);
+      assert.deepEqual(await snap(page), ended, 'game over and the stored record are unchanged');
+    }
+    assert.match(await page.locator('#lcd').getAttribute('aria-label'), /game over/);
+    await shot(page, '16-english-game-over');
+    await page.reload();
+    await page.waitForFunction(() => window.__arcade !== undefined);
+    assert.equal(await page.locator('html').getAttribute('lang'), 'en');
+    assert.equal(await page.locator('#sound').innerText(), 'Sound: off');
+    await press(page, '2');
+    assert.equal((await snap(page)).record, ended.record);
+    assert.deepEqual(problems, []);
+    await close();
+  });
+
+  test('language preference persists, URL overrides stay temporary, and English works without localStorage', async () => {
+    const { page, problems, close } = await open();
+    assert.equal(await page.locator('html').getAttribute('lang'), 'pl');
+    await page.locator('#language').selectOption('en');
+    await page.reload();
+    await page.waitForFunction(() => window.__arcade !== undefined);
+    assert.equal(await page.locator('html').getAttribute('lang'), 'en');
+    await page.goto(`${baseUrl}?lang=pl`);
+    await page.waitForFunction(() => window.__arcade !== undefined);
+    assert.equal(await page.locator('html').getAttribute('lang'), 'pl');
+    assert.equal(await page.evaluate(() => localStorage.getItem('arcade3310:language')), 'en');
+    await page.goto(`${baseUrl}?lang=__proto__`);
+    await page.waitForFunction(() => window.__arcade !== undefined);
+    assert.equal(await page.locator('html').getAttribute('lang'), 'en');
+    await page.evaluate(() => localStorage.setItem('arcade3310:language', 'unknown'));
+    await page.reload();
+    await page.waitForFunction(() => window.__arcade !== undefined);
+    assert.equal(await page.locator('html').getAttribute('lang'), 'pl');
+    assert.deepEqual(problems, []);
+    await close();
+
+    const context = await browser.newContext();
+    await context.addInitScript(() => {
+      Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('Storage blocked', 'SecurityError'); } });
+    });
+    const blocked = await context.newPage();
+    const errors = [];
+    blocked.on('pageerror', (error) => errors.push(String(error)));
+    await blocked.goto(`${baseUrl}?lang=en&phone=6310i`);
+    await blocked.waitForFunction(() => window.__arcade !== undefined);
+    assert.equal(await blocked.locator('html').getAttribute('lang'), 'en');
+    assert.equal(await blocked.locator('#phone-model').inputValue(), '6310i');
+    await blocked.locator('#language').selectOption('pl');
+    assert.equal(await blocked.locator('html').getAttribute('lang'), 'pl');
+    assert.deepEqual(errors, []);
+    await context.close();
   });
 
   test('on-screen keys work with mouse and touch, and holding a movement key repeats it', async () => {
@@ -844,15 +966,16 @@ describe('Nokia 3310 arcade (end to end)', { concurrency: 3 }, () => {
       { name: 'landscape-phone', viewport: { width: 667, height: 375 }, dpr: 2, fitsHeight: false },
       { name: 'short-window', viewport: { width: 1280, height: 500 }, dpr: 1, fitsHeight: false },
     ];
-    for (const { name, viewport, dpr, fitsHeight, model } of cases.flatMap((entry) =>
-      PHONE_SKINS.map((skin) => ({
+    for (const { name, viewport, dpr, fitsHeight, model, language } of cases.flatMap((entry) =>
+      ['pl', 'en'].flatMap((language) => PHONE_SKINS.map((skin) => ({
         ...entry,
         model: skin.id,
-        name: `${entry.name}-${skin.id}`,
+        language,
+        name: `${entry.name}-${skin.id}-${language}`,
         fitsHeight: entry.fitsHeight && (!skin.design || (entry.viewport.height - 24) * 300 / skin.design.height >= 260),
-      })),
+      }))),
     )) {
-      const { page, problems, close } = await open({ viewport, dpr });
+      const { page, problems, close } = await open({ viewport, dpr, language });
       await page.locator('#phone-model').selectOption(model);
       await page.waitForFunction(() => {
         const canvas = document.querySelector('#lcd').getBoundingClientRect();
@@ -889,8 +1012,8 @@ describe('Nokia 3310 arcade (end to end)', { concurrency: 3 }, () => {
   });
 
   test("responsive: the phone's position does not depend on the side panel: it stays in the window when the panel is taller, and centred in a tall window", async () => {
-    for (const model of ['3310', '6310', '6310i']) {
-      const { page, problems, close } = await open({ viewport: { width: 1600, height: 1400 } });
+    for (const { model, language } of ['pl', 'en'].flatMap((language) => ['3310', '6310', '6310i'].map((model) => ({ model, language })))) {
+      const { page, problems, close } = await open({ viewport: { width: 1600, height: 1400 }, language });
       await page.locator('#phone-model').selectOption(model);
       const place = () => page.locator('#phone').evaluate((node) => {
         const box = node.getBoundingClientRect();

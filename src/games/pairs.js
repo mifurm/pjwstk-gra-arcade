@@ -23,6 +23,11 @@ export const meta = {
   scoreKey: (options) => `pairs-${options.pairs}`,
   repeatKeys: ['2', '4', '6', '8'],
   controls: ['2 4 6 8  wybór karty', '5  odkryj kartę', 'Znajdź wszystkie pary symboli'],
+  english: {
+    title: 'Pairs',
+    options: { pairs: { label: 'PAIRS' } },
+    controls: ['2 4 6 8  choose a card', '5  reveal a card', 'Find every matching pair'],
+  },
   sounds: {
     move: [[700, 6]],
     flip: [[1200, 20]],
@@ -89,11 +94,11 @@ export function createGame(options = {}, { seed = 1 } = {}) {
     }
   }
 
-  function render(lcd) {
+  function render(lcd, language = 'pl') {
     lcd.clear();
     lcd.text(`S${fitNumber(lcd, score, 23)}`, 1, 1, SMALL);
     lcd.text(`${matchedPairs}/${pairCount}`, 42, 1, { ...SMALL, align: 'center' });
-    lcd.text(`R${fitNumber(lcd, attempts, 23)}`, 83, 1, { ...SMALL, align: 'right' });
+    lcd.text(`${language === 'en' ? 'T' : 'R'}${fitNumber(lcd, attempts, 23)}`, 83, 1, { ...SMALL, align: 'right' });
     lcd.line(0, 8, 83, 8);
     const height = rows === 4 ? 8 : 10;
     const gap = rows === 4 ? 1 : 2;
@@ -118,6 +123,8 @@ export function createGame(options = {}, { seed = 1 } = {}) {
       cursor: { ...cursor }, deck: [...deck], matched: [...matched], faceUp: [...faceUp], hideIn,
     }),
     drainEvents: () => events.splice(0),
-    describe: () => `Znaleziono ${matchedPairs} z ${pairCount} par. Próby ${attempts}. Wynik ${score}.`,
+    describe: (language = 'pl') => language === 'en'
+      ? `Matched ${matchedPairs} of ${pairCount} pairs. Attempts ${attempts}. Score ${score}.`
+      : `Znaleziono ${matchedPairs} z ${pairCount} par. Próby ${attempts}. Wynik ${score}.`,
   };
 }

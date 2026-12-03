@@ -13,6 +13,11 @@ export const meta = {
   scoreKey: () => 'racing',
   repeatKeys: ['4', '6'],
   controls: ['4 6  zmień pas', 'Omijaj auta na trzech pasach', 'Tempo rośnie z dystansem'],
+  english: {
+    title: 'Racing',
+    options: { level: { label: 'LEVEL' } },
+    controls: ['4 6  change lane', 'Avoid traffic on all three lanes', 'Speed increases with distance'],
+  },
   sounds: {
     move: [[800, 8]],
     pass: [[1400, 20]],
@@ -107,6 +112,8 @@ export function createGame(options = {}, { seed = 1 } = {}) {
       traffic: traffic.map((car) => ({ ...car })),
     }),
     drainEvents: () => events.splice(0),
-    describe: () => `Wynik ${score()}. Pas ${lane + 1}. Minięto ${passed} aut.`,
+    describe: (language = 'pl') => language === 'en'
+      ? `Score ${score()}. Lane ${lane + 1}. Cars passed ${passed}.`
+      : `Wynik ${score()}. Pas ${lane + 1}. Minięto ${passed} aut.`,
   };
 }

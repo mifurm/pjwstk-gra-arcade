@@ -512,6 +512,17 @@ body {
   margin-bottom: 22px;
 }
 
+.language-setting {
+  margin-bottom: 20px;
+}
+
+.language-setting label {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--muted);
+  font-size: .82rem;
+}
+
 .model-select {
   width: 100%;
   padding: 10px 12px;
