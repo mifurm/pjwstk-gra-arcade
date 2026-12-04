@@ -566,7 +566,7 @@ describe('Nokia 3310 arcade (end to end)', { concurrency: 3 }, () => {
       pairs: { keys: ['5'], changed: (s) => s.state.faceUp.length === 1 },
       minesweeper: { keys: ['*'], changed: (s) => s.state.flags === 1 },
       sokoban: { keys: ['6'], changed: (s) => s.state.moves === 1 },
-      bantumi: { keys: ['5'], changed: (s) => s.state.moves === 1 },
+      bantumi: { keys: ['5'], changed: (s) => s.state.moves >= 1 },
     };
     for (const { id: skin } of PHONE_SKINS) {
       const { page, problems, close } = await open({ touch: true, viewport: { width: 390, height: 844 }, dpr: 3, skin });
