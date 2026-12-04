@@ -1,7 +1,7 @@
-# Nokia Arcade — 14 telefonów i 10 gier
+# Nokia Arcade — 14 telefonów i 11 gier
 
-Lista 10 gier na wszystkich 14 telefonach: **Wąż**, **Tetris**, **Wilk i Zając**, **Space Impact**, **Breakout**, **Pong**,
-**Wyścigi**, **Pary**, **Saper**, **Sokoban**. To wybór gier dobrze pasujących do małego LCD i klawiatury numerycznej,
+Lista 11 gier na wszystkich 14 telefonach: **Wąż**, **Tetris**, **Wilk i Zając**, **Space Impact**, **Breakout**, **Pong**,
+**Wyścigi**, **Pary**, **Saper**, **Sokoban**, **Bantumi**. To wybór gier dobrze pasujących do małego LCD i klawiatury numerycznej,
 nie lista gier fabrycznych ani historyczny ranking.
 
 Pierwsze trzy gry zachowują zasady wersji 2, która powstała po audycie wersji 1 (patrz `docs/REVIEW.md`). Wersja 1 opisywała gry zbyt ogólnie i w dwóch miejscach
@@ -246,9 +246,22 @@ Pięć własnych, ręcznie zaprojektowanych łamigłówek, nie kopie poziomów z
 - Historia cofania i liczniki etapu są zerowane przy zmianie planszy, wynik pozostaje. Rozwiązanie etapu 5 kończy grę wygraną.
   Zablokowaną skrzynię można cofnąć, a nową grę uruchomić przez standardową pauzę i ekran startowy telefonu.
 
+## 11. Bantumi
+
+Wariant Kalah dla jednego gracza przeciwko telefonowi, inspirowany rodzajem gier mancala Bantumi.
+
+- Plansza ma **6 dołków po 4 kamienie po każdej stronie** oraz dwa magazyny. Dołki gracza są u dołu, przeciwnika
+  u góry. `4/6` wybierają niepusty dołek, a `5` rozsypuje jego kamienie przeciwnie do ruchu wskazówek zegara.
+- Kamienie omijają magazyn przeciwnika. Lądowanie we własnym magazynie daje dodatkowy ruch. Lądowanie ostatnim
+  kamieniem w pustym własnym dołku zabiera kamień z tego dołka i wszystkie kamienie z dołka naprzeciwko.
+- Telefon wykonuje ruch po **500 ms**. Poziom 1 wybiera losowo, poziom 2 ocenia natychmiastowy zysk i dodatkowy ruch,
+  poziom 3 przeszukuje cztery kolejne ruchy. Remisy w ocenie są rozstrzygane deterministycznym generatorem z ziarnem.
+- Gdy jedna strona nie ma kamieni w dołkach, pozostałe kamienie trafiają do odpowiedniego magazynu. Wygrywa większy
+  magazyn; wynik rekordu to liczba kamieni w magazynie gracza. Rekordy są osobne dla poziomów 1–3.
+
 ---
 
-## 11. Źródła (wyłącznie do wglądu, nic nie jest kopiowane)
+## 12. Źródła (wyłącznie do wglądu, nic nie jest kopiowane)
 
 - StrategyWiki, „Snake II” (poziomy, labirynty, zawijanie krawędzi, bonus po 5 obiektach).
 - game-im02.ru, „Игра Электроника «Ну, Погоди!» (ИМ-02)” oraz lyceum2museum.ru („Игры”) — zasady Nu, pogodi!

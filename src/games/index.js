@@ -8,6 +8,7 @@ import * as racing from './racing.js';
 import * as pairs from './pairs.js';
 import * as minesweeper from './minesweeper.js';
 import * as sokoban from './sokoban.js';
+import * as bantumi from './bantumi.js';
 
-// Shared by both phone skins. Menu shortcuts: 1-9, then 0 for game 10.
-export const GAMES = [snake, tetris, wolfHare, spaceImpact, breakout, pong, racing, pairs, minesweeper, sokoban];
+// Shared by every phone skin. Menu shortcuts: 1-9, then 0 for game 10; further games use scrolling.
+export const GAMES = [snake, tetris, wolfHare, spaceImpact, breakout, pong, racing, pairs, minesweeper, sokoban, bantumi];

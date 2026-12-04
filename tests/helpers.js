@@ -55,9 +55,9 @@ export function savePng(lcd, path, options) {
   writeFileSync(path, lcdToPng(lcd, options));
 }
 
-export function renderFrame(game) {
+export function renderFrame(game, language = 'pl') {
   const lcd = createLcd({ strict: true });
-  game.render(lcd);
+  game.render(lcd, language);
   return lcd;
 }
 

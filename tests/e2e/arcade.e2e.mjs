@@ -16,7 +16,7 @@ const LIVE_URL = process.env.BASE_URL;
 const SHOTS = process.env.E2E_SCREENSHOTS;
 const ENGINE_NAME = process.env.E2E_BROWSER ?? 'chromium'; // chromium | firefox | webkit
 const ROOT = resolve(import.meta.dirname, '../..');
-const MENU_GAMES = GAMES.map((entry, i) => [String((i + 1) % 10), entry.meta.id]);
+const MENU_GAMES = GAMES.slice(0, 10).map((entry, i) => [String((i + 1) % 10), entry.meta.id]);
 
 let browser;
 let localServer = null;
@@ -163,12 +163,15 @@ describe('Nokia 3310 arcade (end to end)', { concurrency: 3 }, () => {
     await close();
   });
 
-  test('the catalogue lists all ten games and every keyboard shortcut reaches the matching game', async () => {
+  test('the catalogue lists all eleven games and every keyboard shortcut reaches the matching game', async () => {
     const { page, problems, close } = await open();
     await page.locator('.catalog summary').click();
-    assert.equal(await page.locator('#games li').count(), 10);
+    assert.equal(await page.locator('#games li').count(), 11);
     assert.deepEqual(await page.locator('#games li span').allTextContents(), GAMES.map((entry) => entry.meta.title));
-    assert.deepEqual(await page.locator('#games kbd').allTextContents(), MENU_GAMES.map(([digit]) => digit));
+    assert.deepEqual(
+      await page.locator('#games kbd').allTextContents(),
+      [...MENU_GAMES.map(([digit]) => digit), '·'],
+    );
     await page.locator('.catalog summary').evaluate((node) => node.blur());
     for (const [digit, game] of MENU_GAMES) {
       await press(page, digit);
@@ -178,14 +181,17 @@ describe('Nokia 3310 arcade (end to end)', { concurrency: 3 }, () => {
     }
     assert.equal((await snap(page)).menuIndex, 9);
     await press(page, 'ArrowDown');
+    assert.equal((await snap(page)).menuIndex, 10);
+    await press(page, 'Enter');
+    assert.equal((await snap(page)).gameId, 'bantumi', 'scrolling reaches game 11');
+    await press(page, 'Escape');
+    await press(page, 'ArrowDown');
     assert.equal((await snap(page)).menuIndex, 0);
-    await press(page, 'ArrowUp', 'Enter');
-    assert.equal((await snap(page)).gameId, 'sokoban', 'scrolling also reaches game 10');
     assert.deepEqual(problems, []);
     await close();
   });
 
-  test('English translates the page, every phone description and all ten game screens', async () => {
+  test('English translates the page, every phone description and all eleven game screens', async () => {
     const { page, problems, close } = await open({ language: 'en', skin: '6310i', dpr: 2 });
     assert.equal(await page.locator('html').getAttribute('lang'), 'en');
     assert.equal(await page.locator('#language').inputValue(), 'en');
@@ -215,6 +221,12 @@ describe('Nokia 3310 arcade (end to end)', { concurrency: 3 }, () => {
       assert.match(await page.locator('#lcd').getAttribute('aria-label'), /Score/);
       await press(page, 'Escape', 'Escape');
     }
+    await press(page, 'ArrowDown', 'Enter');
+    assert.ok((await page.locator('#lcd').getAttribute('aria-label')).includes('Bantumi'));
+    await press(page, 'Enter', 'p');
+    assert.equal((await snap(page)).screen, 'pause');
+    assert.match(await page.locator('#lcd').getAttribute('aria-label'), /paused/i);
+    await press(page, 'Escape', 'Escape');
     assert.doesNotMatch(await page.locator('body').innerText(), /Sterowanie|Wygląd telefonu|Dźwięk:|Po naciśnięciu/);
     await shot(page, '14-english-menu');
     assert.deepEqual(problems, []);
@@ -542,7 +554,7 @@ describe('Nokia 3310 arcade (end to end)', { concurrency: 3 }, () => {
     await close();
   });
 
-  test('all fourteen phone skins: touch keys play, pause, resume and leave all ten games', async () => {
+  test('all fourteen phone skins: touch keys play, pause, resume and leave all eleven games', async () => {
     const actions = {
       snake: { keys: ['2'], changed: (s) => s.state.direction === 'up' },
       tetris: { keys: ['4'], changed: (s, before) => s.state.piece.x < before.state.piece.x },
@@ -554,11 +566,16 @@ describe('Nokia 3310 arcade (end to end)', { concurrency: 3 }, () => {
       pairs: { keys: ['5'], changed: (s) => s.state.faceUp.length === 1 },
       minesweeper: { keys: ['*'], changed: (s) => s.state.flags === 1 },
       sokoban: { keys: ['6'], changed: (s) => s.state.moves === 1 },
+      bantumi: { keys: ['5'], changed: (s) => s.state.moves === 1 },
     };
     for (const { id: skin } of PHONE_SKINS) {
       const { page, problems, close } = await open({ touch: true, viewport: { width: 390, height: 844 }, dpr: 3, skin });
-      for (const [digit, game] of MENU_GAMES) {
-        await page.locator(`[data-key="${digit}"]`).tap();
+      for (const [digit, game] of [...MENU_GAMES, [null, 'bantumi']]) {
+        if (digit) await page.locator(`[data-key="${digit}"]`).tap();
+        else {
+          await page.locator('[data-key="down"]').tap();
+          await page.locator('[data-key="select"]').tap();
+        }
         assert.equal((await snap(page)).gameId, game);
         await page.locator('[data-key="select"]').tap();
         await until(page, (s) => s.screen === 'play');

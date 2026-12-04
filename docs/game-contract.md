@@ -2,8 +2,9 @@
 
 Every game lives in `src/games/<id>.js` and is driven by the phone shell (`src/phone.js`). The shell owns menus,
 pause, game-over screens, records, sound and timing; a game only simulates and draws itself.
-`src/games/index.js` registers the same ten games for all fourteen handset skins. Its order defines menu shortcuts
-`1`–`9`, then `0` for game 10. The LCD menu scrolls three rows at a time and fits long numbered labels to the small font.
+`src/games/index.js` registers the same eleven games for all fourteen handset skins. Its order defines menu shortcuts
+`1`–`9`, then `0` for game 10; later games are opened by scrolling. The LCD menu scrolls three rows at a time and
+fits long numbered labels to the small font.
 Phone profiles and backlight palettes live in `src/skins.js`; games must not depend on the selected handset.
 Profiles can name a shared static `artwork` chassis: the 6310i reuses the 6310 geometry, with its own colour theme and palette.
 Changing models preserves the same canvas, buttons, framebuffer and game instance.
@@ -100,6 +101,9 @@ The board is row-major. Mines are placed on the first reveal, not when the game 
 cols: 10, rows: 7, player: {x, y}, boxes: [{x, y}, …], goals: [{x, y}, …],
 walls: boolean[] /* row-major */, canUndo }`
 
+**Bantumi** — `{ score, opponentScore, over, won, level: 1..3, board: number[14],
+cursor: 0..5, turn: 'player'|'ai', aiIn /* ms */, moves, captures }`
+
 ## Events
 
 Events are plain objects with a `type`; extra fields are optional. Every event type that should make a sound must have a
@@ -115,6 +119,7 @@ pattern in `meta.sounds`.
 - Pairs: `move`, `flip`, `match`, `miss`, `hide`, `win`
 - Minesweeper: `move`, `reveal`, `flag`, `win`, `over`
 - Sokoban: `move`, `push`, `undo`, `clear`, `level` (`level`), `win`
+- Bantumi: `move`, `sow`, `capture` (`stones`), `extra`, `ai`, `win`, `over`
 
 ## Tests (`tests/<id>.test.js`, `node:test` + `node:assert/strict`)
 

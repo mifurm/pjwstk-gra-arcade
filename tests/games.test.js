@@ -65,15 +65,29 @@ function invariants(id, state) {
     assert.ok(!state.boxes.some((box) => box.x === state.player.x && box.y === state.player.y));
     assert.ok(state.moves >= state.pushes && state.pushes >= 0);
     assert.ok(state.clearIn >= 0 && state.clearIn <= 600);
+  } else if (id === 'bantumi') {
+    assert.equal(state.board.length, 14);
+    assert.equal(state.board.reduce((sum, stones) => sum + stones, 0), 48);
+    assert.ok(state.board.every((stones) => Number.isInteger(stones) && stones >= 0));
+    assert.ok(state.cursor >= 0 && state.cursor < 6);
+    assert.ok(state.aiIn >= 0 && state.aiIn <= 500);
+    assert.equal(state.score, state.board[6]);
+    assert.equal(state.opponentScore, state.board[13]);
+    if (!state.over && state.turn === 'player') assert.ok(state.board.slice(0, 6).some(Boolean));
   }
 }
 
-test('all ten real games open, render, pause and restart through the shared phone shell', () => {
-  assert.equal(GAMES.length, 10);
-  assert.equal(new Set(GAMES.map((entry) => entry.meta.id)).size, 10);
+test('all eleven real games open, render, pause and restart through the shared phone shell', () => {
+  assert.equal(GAMES.length, 11);
+  assert.equal(new Set(GAMES.map((entry) => entry.meta.id)).size, 11);
   for (const [i, entry] of GAMES.entries()) {
     const phone = createPhone({ games: GAMES, storage: createStorage(), seed: 19 });
-    phone.press(String((i + 1) % 10));
+    if (i < 10) phone.press(String((i + 1) % 10));
+    else {
+      phone.press('up');
+      phone.press('select');
+    }
+    assert.equal(phone.getSnapshot().screen, 'start');
     assert.equal(phone.getSnapshot().gameId, entry.meta.id);
     renderFrame(phone);
     for (const option of entry.meta.options) {

@@ -21,7 +21,7 @@ BASE_URL=https://mifurm.github.io/pjwstk-gra-arcade/ npm run test:e2e   # the sa
 | Unit — Snake (`tests/snake.test.js`) | 29 | pass | wrap-around, bonus after 5 foods and its value, turn queue, mazes (connected, ≥ 70 % free, start corridor free), win and crash, determinism and frame-size independence, strict rendering of every state, 19 000-action seeded fuzz |
 | Unit — Tetris (`tests/tetris.test.js`) | 38 | pass | gravity table, lock delay and its 15 resets, SRS kicks, 7-bag, scoring, levels, 4 × 80 ms clear animation, game over, frame-size independence, strict rendering including 7-digit scores, 9 000-operation fuzz |
 | Unit — Wolf & Hare (`tests/wolf-hare.test.js`) | 33 | pass | 5-position eggs, catch / miss, 1 vs 0.5 penalty with the hare, resets at 200 / 500, game A inactive-chute table, 999 lap, tempo properties, fairness of spawning, frame-size independence, 12 000-operation fuzz |
-| Unit — shared game registry and contract (`tests/games.test.js`) | 22 | pass | all ten real games open, render, pause and restart; every new option variant is deterministic and frame-size independent; deep snapshots; 17 500 seeded actions with strict 1-bit rendering and rule invariants |
+| Unit — shared game registry and contract (`tests/games.test.js`) | 25 | pass | all eleven real games open, render, pause and restart; every new option variant is deterministic and frame-rate independent; deep snapshots; 20 000 seeded actions with strict 1-bit rendering and rule invariants |
 | Unit — Space Impact (`tests/space-impact.test.js`) | 3 | pass | movement bounds, 200 ms fire cooldown, a pilot earns points and advances waves, escaped enemies use up lives, frozen game over |
 | Unit — Breakout (`tests/breakout.test.js`) | 3 | pass | launch, brick scoring, misses preserve the board, a paddle pilot clears all three boards for a win |
 | Unit — Pong (`tests/pong.test.js`) | 3 | pass | paddle bounds, timed and manual serves, wins and losses at five points, rally scoring |
@@ -58,15 +58,15 @@ These historical experiments and the independent review in section 3 were not re
 14. Responsive: six viewports × fourteen models × two languages = **168 layouts**. Phones fit ordinary screens, while taller new models on small screens
     and all models in short landscape windows scroll rather than shrink below usable size. No horizontal overflow or clipped LCD;
     every key is ≥ 24 × 24 px and the LCD is ≥ 120 px wide.
-15. Fuzz: 1 500 random key events in each of all ten games with 4× speed produce no error.
+15. Fuzz: 1 500 random key events in each of all eleven games with 4× speed produce no error.
 16. Phone skins: switching through all fourteen models keeps the paused game, score, selected options and framebuffer, reuses the same
     16 buttons/canvas, updates accessible labels/year/artwork and returns to the original 3310 correctly. The selector never sends game input.
 17. The chosen skin survives a reload, `?phone=` overrides it for one visit only, and an unknown value is ignored.
 18. 6310 keys: every key is hit at its own centre (the painted shapes never overlap) and the gap between the scroll keys is not a key.
 19. 6310: holding a key repeats it (Tetris slides to the wall).
-20. All fourteen phone skins: touch taps open each of all ten games, perform a game-specific action, pause, freeze, resume and leave
+20. All fourteen phone skins: touch taps open each of all eleven games, perform a game-specific action, pause, freeze, resume and leave
     (**140 game/skin combinations**), including the Matrix-era 8110 and the blue-backlit 6310i.
-21. The catalogue lists all ten games with the correct shortcuts; every keyboard shortcut opens its game, and scrolling wraps to game 10.
+21. The catalogue lists all eleven games with the correct shortcuts; every keyboard shortcut opens its game, and scrolling reaches game 11.
 22. 3310 keys react to their painted shape only: every key can be hit inside its own shape, while the plastic between keys and the corners
     of key boxes that lie outside a key's shape press nothing (mutation-checked: with `pointer-events` restored on the buttons it fails;
     it also passes in WebKit).
@@ -80,7 +80,7 @@ These historical experiments and the independent review in section 3 were not re
     300 px taller (as a longer description or a wider system font does), the panel growing does not move it, and in a 1600 × 1400 window it
     is still centred (3310, 6310 and 6310i in both languages; mutation-checked before localization: with the previous CSS it fails at `158.3-854.3 of 720 px`).
 27. English translates page/title/meta text, every phone option/description/hint, keypad accessibility labels, the game catalogue
-    and all ten games' start/pause screens; no visible Polish control/help copy remains (language names are intentionally autonyms).
+    and all eleven games' start/pause screens; no visible Polish control/help copy remains (language names are intentionally autonyms).
 28. Language changes preserve an active Pairs game, its non-default options, pause, finished Tetris state, model, mute and saved record.
     The settings and record remain correct after a reload.
 29. The saved language survives reloads; a Polish URL override does not replace saved English; unsupported URL/stored values are safe.

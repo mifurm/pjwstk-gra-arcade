@@ -38,7 +38,11 @@ test('switching languages never changes a game, options, pause, records, events 
   for (const [i, entry] of GAMES.entries()) {
     const make = () => {
       const phone = createPhone({ games: GAMES, storage: createStorage(), seed: 41 });
-      phone.press(String((i + 1) % 10));
+      if (i < 10) phone.press(String((i + 1) % 10));
+      else {
+        phone.press('up');
+        phone.press('select');
+      }
       phone.press('down');
       phone.press('right');
       phone.press('up');
@@ -79,7 +83,11 @@ test('all English menus, every option value and each game HUD render within the 
   assert.ok(capture(phone).includes('GAMES'));
   for (const [i, entry] of GAMES.entries()) {
     const translated = localizeGameMeta(entry.meta, 'en');
-    phone.press(String((i + 1) % 10));
+    if (i < 10) phone.press(String((i + 1) % 10));
+    else {
+      phone.press('down');
+      phone.press('select');
+    }
     assert.ok(capture(phone).includes('NEW GAME'));
     assert.ok(capture(phone).includes(translated.title));
     for (const option of translated.options) {

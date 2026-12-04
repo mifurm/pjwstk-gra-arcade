@@ -1,6 +1,6 @@
-# Nokia Arcade — 14 classic phones, 10 retro games
+# Nokia Arcade — 14 classic phones, 11 retro games
 
-Ten games on an 84 × 48 monochrome LCD inside **14 CSS/SVG Nokia-inspired phones from 1996–2002** — playable with the keyboard,
+Eleven games on an 84 × 48 monochrome LCD inside **14 CSS/SVG Nokia-inspired phones from 1996–2002** — playable with the keyboard,
 the mouse and touch. An unofficial, educational fan project: all code and pixel art are original, no original assets are used.
 
 **Live:** <https://mifurm.github.io/pjwstk-gra-arcade/> · **Rules and sources:** [scope.md](scope.md) ·
@@ -13,8 +13,8 @@ the mouse and touch. An unofficial, educational fan project: all code and pixel 
 
 ## The games
 
-Our ten favourites were chosen for legible monochrome play, simple keypad controls and a mix of action and puzzles.
-This is a curated arcade, **not** a claim that all ten shipped on the real handsets. Every game is available on **all 14** skins.
+Our eleven favourites were chosen for legible monochrome play, simple keypad controls and a mix of action and puzzles.
+This is a curated arcade, **not** a claim that all eleven shipped on the real handsets. Every game is available on **all 14** skins.
 
 | Menu key | Game | Based on | What is faithful | What is our own |
 |----------|------|----------|------------------|-----------------|
@@ -28,9 +28,10 @@ This is a curated arcade, **not** a claim that all ten shipped on the real hands
 | `8` | **Pary (Pairs)** | phone memory games such as Pairs II | uncover two symbols and remember matching pairs | 6- or 8-pair boards, reveal timing and scoring |
 | `9` | **Saper (Minesweeper)** | classic minesweeper | adjacent-mine counts, flags, empty-area flood fill and chording | 8 × 5 board, safe opening area and three mine counts |
 | `0` | **Sokoban** | box-pushing puzzles | push (never pull) boxes onto goals, with undo | five original levels, 64-move undo and scoring |
+| · | **Bantumi** | Kalah / mancala | six pits, one store, sowing, captures and an extra turn from a store finish | a deterministic three-level phone opponent |
 
 Everything with a number — and every place where the sources are silent — is written down in [scope.md](scope.md).
-Scroll through all ten games on the LCD, or open **Lista 10 gier** beside the phone to see the full lineup and its shortcuts.
+Scroll through all eleven games on the LCD, or open **Lista 11 gier** beside the phone to see the full lineup and its shortcuts.
 
 ## Languages
 
@@ -86,7 +87,7 @@ the game pad (`2 4 6 8` move, as in Snake II). On a computer:
 | `Enter` | Navi | open / select | pause · resume |
 | `Esc`, `Backspace` | C | back | pause (then leave) |
 | `↑ ↓ ← →`, `W A S D` | scroll / `2 8 4 6` | choose game and options | move |
-| `1`–`9`, `0` | digit keys | open game 1–9; `0` opens game 10 | game-specific; Wilk i Zając uses corners (`1 3 7 9`) |
+| `1`–`9`, `0` | digit keys | open game 1–9; `0` opens game 10; scroll to game 11 | game-specific; Wilk i Zając uses corners (`1 3 7 9`) |
 | `Space` | `5` | open game 5 | action: drop, fire, launch, serve or reveal |
 | `*` | `*` | – | Saper: flag · Sokoban: undo |
 | `P` | – | – | pause |

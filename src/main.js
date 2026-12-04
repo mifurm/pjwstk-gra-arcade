@@ -185,7 +185,7 @@ function showPageLanguage() {
       ? polishModelLabels.get(skin.id)
       : `Nokia ${skin.id} · ${skin.year} · ${getSkinText(skin, language).name}`;
   }
-  gameList.replaceChildren(...GAMES.map((entry, i) => keyedItem(String((i + 1) % 10), localizeGameMeta(entry.meta, language).title)));
+  gameList.replaceChildren(...GAMES.map((entry, i) => keyedItem(i < 10 ? String((i + 1) % 10) : '·', localizeGameMeta(entry.meta, language).title)));
   showSkinText(PHONE_SKINS.find((entry) => entry.id === skinSelect.value));
   showSoundState();
 }
